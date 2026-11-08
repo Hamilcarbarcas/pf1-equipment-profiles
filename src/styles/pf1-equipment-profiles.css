@@ -701,6 +701,14 @@
 /*  Grips (§17.3, §17.8)                        */
 /* -------------------------------------------- */
 
+/* PF1's name cell clips overflow but its children never shrink, so a long name (or anything
+   another module appends) pushes the controls out of view. Let them shrink and ellipsize. */
+.tab.combat li.item > .item-name:has(> .pep-hand-controls) > :not(.pep-hand-controls, .item-image) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tab.combat li.item > .item-name .pep-hand-controls {
   display: flex;
   flex: 0 0 auto;

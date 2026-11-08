@@ -4,7 +4,8 @@
  * The chip shows the current grip; a click steps to the next grip usable now through `setGrip`,
  * so a held weapon's knock-ons and gates apply. A grip the item can no longer take is marked, and
  * a click corrects it. The toggle (weapons only) equips into the grip's hand(s) through
- * `setWielded`. Both sit right-aligned so they line up down the list.
+ * `setWielded`. Both sit right-aligned so they line up down the list; a long name ellipsizes
+ * rather than pushing them out of the cell.
  */
 
 import { CSS, MODULE_ID } from "../const.mjs";
@@ -77,6 +78,12 @@ export function registerGripChips() {
         group.className = `${CSS}hand-controls`;
         group.append(chip(item), equipToggle(item));
         name.append(group);
+        // The CSS ellipsizes long names to keep the controls in view; show the full name on hover.
+        const h4 = name.querySelector("h4");
+        h4?.addEventListener("pointerenter", () => {
+          if (h4.scrollWidth > h4.clientWidth) h4.title = h4.textContent;
+          else h4.removeAttribute("title");
+        });
       }
     } catch (err) {
       console.error(`${MODULE_ID} | grip chips failed:`, err);
