@@ -4,10 +4,13 @@
  * The Grips row sits on the Details tab after Hands (weapons) or Held (attacks). Unset follows
  * type and Hands; a tick that matches that default clears the flag again, so the flag only exists
  * while it differs. The checkboxes carry no `name`, so the sheet's submit never sweeps them up.
+ *
+ * The item sheet's Held select shows the stored value, not the prepared one (§19.4): the sheet
+ * submits every named input, so showing a forced grip would save it.
  */
 
 import { CSS, MODULE_ID } from "../const.mjs";
-import { GRIPS, availableGrips, derivedGrips, gripConfig, hasHeld } from "../hands.mjs";
+import { GRIPS, availableGrips, derivedGrips, gripConfig, grips, hasHeld, rawStoredHeld, storedHeld } from "../hands.mjs";
 
 const t = (key) => game.i18n.localize(key);
 const rootOf = (html) => (html instanceof HTMLElement ? html : html?.[0]);
@@ -61,13 +64,32 @@ function limitHeld(select, allowed) {
   }
 }
 
+/** Select the stored Held, and note a forced grip beside it. */
+function showStored(select, item) {
+  if (!select) return;
+  const raw = rawStoredHeld(item) ?? "";
+  if (select.value !== raw && [...select.options].some((o) => o.value === raw)) select.value = raw;
+
+  const forced = grips(item).find((g) => g.forced && g.met);
+  if (!forced || forced.grip === storedHeld(item)) return;
+  const note = document.createElement("span");
+  note.className = `${CSS}held-forced`;
+  note.textContent = game.i18n.format("PF1EP.Grips.ForcedNow", {
+    grip: t(`PF1EP.Grip.${forced.grip}`),
+    source: forced.label ? t(forced.label) : "",
+  });
+  select.after(note);
+}
+
 export function registerGripConfig() {
   Hooks.on("renderItemSheetPF", (sheet, html, options) => {
     try {
       const item = sheet.document;
       if (!hasHeld(item)) return;
       injectGrips(sheet, html, options);
-      limitHeld(rootOf(html)?.querySelector('select[name="system.held"]'), availableGrips(item, { profile: true }));
+      const select = rootOf(html)?.querySelector('select[name="system.held"]');
+      showStored(select, item);
+      limitHeld(select, availableGrips(item, { profile: true }));
     } catch (err) {
       console.error(`${MODULE_ID} | grip config failed:`, err);
     }

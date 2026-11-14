@@ -5,7 +5,7 @@
 import { MODULE_ID } from "./const.mjs";
 import { canOffHand, isShield, liveGrip } from "./hands.mjs";
 
-export { isBuckler, isShield, isTwoHandedOnly, liveHeld } from "./hands.mjs";
+export { isBuckler, isShield, isTwoHandedOnly, storedHeld } from "./hands.mjs";
 
 export const HANDS = ["mainHand", "offHand"];
 /** The shield arm, separate from the off hand (§17.2). */

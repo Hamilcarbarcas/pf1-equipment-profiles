@@ -42,11 +42,13 @@ export const hasHeld = (item) => item?.type === "weapon" || (item?.type === "att
 export const gripMatters = (item) =>
   item?.type === "weapon" || (hasHeld(item) && (item.actions ?? []).some((a) => a.hasAttack));
 
-/** Live item `held`, normalized; legacy "normal" and blank read as 1h. */
-export function liveHeld(item) {
-  const held = item.system.held;
-  return held === "2h" || held === "oh" ? held : "1h";
-}
+const normalHeld = (held) => (held === "2h" || held === "oh" ? held : "1h");
+
+/** Raw stored `held`. Prepared `system.held` carries the effective grip instead (§19.4). */
+export const rawStoredHeld = (item) => (item?._source?.system ? item._source.system.held : item?.system?.held);
+
+/** Stored item `held`, normalized; legacy "normal" and blank read as 1h. */
+export const storedHeld = (item) => normalHeld(rawStoredHeld(item));
 
 /* -------------------------------------------- */
 /*  Base grips                                  */
@@ -94,9 +96,10 @@ const rules = new Map();
  * Register a hand rule (§17.4).
  * @param {string} id
  * @param {object} rule
+ * `add` and `force` may also be functions of `(item, actor)` returning the same shapes (§19.3).
  * @param {(item: Item, actor: Actor|null) => boolean} rule.applies
- * @param {{grip: string, requires: string|Function, label?: string, icon?: string}[]} [rule.add]
- * @param {{grip: string, requires: string|Function, label?: string, icon?: string}} [rule.force]
+ * @param {{grip: string, requires: string|Function, label?: string, icon?: string}[]|Function} [rule.add]
+ * @param {{grip: string, requires: string|Function, label?: string, icon?: string}|Function|null} [rule.force]
  * @param {"regrab"|"regrip"|"warn"} [rule.lapse]
  */
 export function registerRule(id, rule) {
@@ -135,11 +138,33 @@ export function rulesFor(item) {
   });
 }
 
+/** A rule's `add` and `force` entries; per-item rules are resolved for `item`, or skipped without one. */
+export function ruleEntries(rule, item = null) {
+  const resolve = (value, fallback) => {
+    if (typeof value !== "function") return value ?? fallback;
+    if (!item) return fallback;
+    try {
+      return value(item, item.actor ?? null) ?? fallback;
+    } catch (err) {
+      console.error(`${MODULE_ID} | hand rule "${rule.id}" failed`, err);
+      return fallback;
+    }
+  };
+  const add = resolve(rule.add, []);
+  const force = resolve(rule.force, null);
+  return { add: Array.isArray(add) ? add : [], force };
+}
+
+/** Extra boolean flags whose loss is a lapse, beyond rule requirements (the Grip bonus key, §19.6). */
+const extraWatched = new Set();
+export const watchFlag = (flag) => extraWatched.add(flag);
+
 /** Boolean flag names some rule requires; function requirements can't be watched. */
 export function watchedFlags() {
-  const flags = new Set();
+  const flags = new Set(extraWatched);
   for (const rule of allRules()) {
-    for (const entry of [...(rule.add ?? []), ...(rule.force ? [rule.force] : [])]) {
+    const { add, force } = ruleEntries(rule);
+    for (const entry of [...add, ...(force ? [force] : [])]) {
       if (typeof entry.requires === "string") flags.add(entry.requires);
     }
   }
@@ -167,13 +192,20 @@ export function grips(item) {
       forced,
       label: e.label,
       icon: e.icon,
+      source: e.source,
     });
-    for (const add of rule.add ?? []) {
-      if (!list.some((g) => g.grip === add.grip && !g.rule)) list.push(entry(add, false));
+    const { add, force } = ruleEntries(rule, item);
+    for (const a of add) {
+      if (!list.some((g) => g.grip === a.grip && !g.rule)) list.push(entry(a, false));
     }
-    if (rule.force) list.push(entry(rule.force, true));
+    if (force) list.push(entry(force, true));
   }
   return list;
+}
+
+/** The grip a met forced rule sets now, or null. Never written to stored data (§19.4). */
+export function forcedGrip(item) {
+  return grips(item).find((g) => g.forced && g.met)?.grip ?? null;
 }
 
 /**
@@ -210,7 +242,7 @@ export const handsFreeNow = (item) => grips(item).some((g) => g.forced && g.met 
  * A stored Held the item can't take now, kept rather than corrected because it is a rule grip or
  * outside an explicit config (§17.5). Other stray values are data quirks and fall back silently.
  */
-export function invalidHeld(item, held = liveHeld(item)) {
+export function invalidHeld(item, held = storedHeld(item)) {
   if (!hasHeld(item) || availableGrips(item).includes(held)) return false;
   if (gripConfig(item)) return true;
   return grips(item).some((g) => g.rule && g.grip === held);
@@ -220,7 +252,7 @@ export function invalidHeld(item, held = liveHeld(item)) {
 export function liveGrip(item) {
   if (isShield(item)) return availableGrips(item)[0] ?? "oh";
   if (!hasHeld(item)) return null;
-  const held = liveHeld(item);
+  const held = storedHeld(item);
   if (availableGrips(item).includes(held) || invalidHeld(item, held)) return held;
   const main = mainGrip(item);
   return main.options.length ? main.held : (availableGrips(item)[0] ?? held);
@@ -238,15 +270,10 @@ export function usage(item) {
 /*  Built-in rules                              */
 /* -------------------------------------------- */
 
-/** PF1 boolean flags the built-in rules read (§17.10). */
-export const FLAGS = Object.freeze({ mounted: "mounted", animatedShield: "animatedShield" });
+/** PF1 boolean flags the built-in rules read (§17.10). The lance moved to the Grip bonus (§19.7). */
+export const FLAGS = Object.freeze({ animatedShield: "animatedShield" });
 
 export function registerBuiltinRules() {
-  registerRule("mountedLance", {
-    applies: (item) => item?.type === "weapon" && (item.system.baseTypes ?? []).includes("Lance"),
-    add: [{ grip: "1h", requires: FLAGS.mounted, label: "PF1EP.Hands.Req.Mounted", icon: "fa-horse" }],
-    lapse: "regrip",
-  });
   registerRule("animatedShield", {
     applies: (item) => isShield(item),
     force: { grip: "none", requires: FLAGS.animatedShield, label: "PF1EP.Hands.Req.Animated", icon: "fa-wand-sparkles" },

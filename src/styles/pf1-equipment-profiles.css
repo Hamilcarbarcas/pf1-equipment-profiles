@@ -760,6 +760,14 @@
   font-size: 0.85em;
 }
 
+.sheet .form-group .pep-held-forced {
+  flex: 0 0 auto;
+  margin-left: 0.4em;
+  font-size: 0.85em;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
 .pep-hand-prompt .hint {
   opacity: 0.75;
   font-size: 0.9em;

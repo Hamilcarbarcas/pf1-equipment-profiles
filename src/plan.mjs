@@ -5,7 +5,7 @@
 import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { findInContainer, resolveRef } from "./match.mjs";
 import { RINGS, SHIELD, SLOTS, fits, kindOf, occupancy } from "./slots.mjs";
-import { availableGrips, liveGrip, liveHeld, mainGrip, requirementFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, liveGrip, rawStoredHeld, mainGrip, requirementFor } from "./hands.mjs";
 
 const sameName = (item, ref) => item.type === ref.type && item._source.name === ref.name;
 
@@ -205,7 +205,7 @@ export function buildPlan(actor, profile) {
       slot,
       kind: kindOf(item),
       op,
-      from: { equipped: item.system.equipped === true, held: item.type === "weapon" ? liveHeld(item) : null },
+      from: { equipped: item.system.equipped === true, held: item.type === "weapon" ? liveGrip(item) : null },
       to,
       cost: null,
     });
@@ -214,7 +214,8 @@ export function buildPlan(actor, profile) {
     const equipped = item.system.equipped === true;
     if (to.equipped && !equipped) push(item, slot, to, "equip");
     else if (!to.equipped && equipped) push(item, slot, { equipped: false, held: null }, "unequip");
-    else if (to.equipped && to.held && to.held !== liveHeld(item)) push(item, slot, to, "regrip");
+    // Against the effective grip: a forced grip already holds and is never stored (§19.4).
+    else if (to.equipped && to.held && to.held !== liveGrip(item)) push(item, slot, to, "regrip");
   }
   for (const { item, slot } of unequip.values()) {
     if (!targets.has(item.id)) push(item, slot, { equipped: false, held: null }, "unequip");
@@ -261,7 +262,8 @@ export function toUpdates(actor, changes) {
     const item = actor.items.get(change.itemId);
     if (!item) continue;
     const update = { _id: item.id, "system.equipped": change.to.equipped };
-    if (change.to.held && item.system.held !== change.to.held) update["system.held"] = change.to.held;
+    const held = change.to.held;
+    if (held && held !== forcedGrip(item) && held !== rawStoredHeld(item)) update["system.held"] = held;
     updates.push(update);
   }
   return updates;

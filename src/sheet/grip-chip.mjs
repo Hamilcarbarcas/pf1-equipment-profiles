@@ -9,14 +9,14 @@
  */
 
 import { CSS, MODULE_ID } from "../const.mjs";
-import { GRIPS, availableGrips, gripMatters, invalidHeld, liveGrip, liveHeld } from "../hands.mjs";
+import { GRIPS, availableGrips, gripMatters, invalidHeld, liveGrip, storedHeld } from "../hands.mjs";
 import { setGrip, setWielded } from "../hand-actions.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 
 function chip(item) {
   const options = availableGrips(item).filter((g) => GRIPS.includes(g));
-  const current = item.type === "weapon" && item.system.equipped === true ? liveGrip(item) : liveHeld(item);
+  const current = item.type === "weapon" && item.system.equipped === true ? liveGrip(item) : storedHeld(item);
   const invalid = item.system.equipped === true && invalidHeld(item);
   const clickable = options.length > 1 || !options.includes(current);
 

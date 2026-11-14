@@ -8,6 +8,8 @@ named loadouts you can swap to in one click.
 ## Requirements
 - Foundry VTT v13
 - PF1e system v11.10
+- Optional: [Roll Bonuses](https://github.com/dmrickey/fvtt-ckl-roll-bonuses) for the
+  [Grip bonus](#grip-bonus)
 
 ## Contents
 
@@ -27,7 +29,7 @@ named loadouts you can swap to in one click.
 - [Grips](#grips)
 - [Hand rules](#hand-rules)
   - [Animated shields](#animated-shields)
-  - [Lances](#lances)
+  - [Grip bonus](#grip-bonus)
   - [Bucklers](#bucklers)
 - [Settings](#settings)
   - [Slot icons](#slot-icons)
@@ -114,9 +116,9 @@ something off.
   and off-hand.
 - If a weapon's attack actions set their own hold, the window warns you, because the grip set
   here won't reach those actions.
-- A small icon on a hand slot marks a grip that needs something, like a horse on a lance held
-  one-handed while mounted. Profiles that need something say so in the profile dropdown, for
-  example "Lance & Shield (Mounted)". See [Hand rules](#hand-rules).
+- A small icon on a hand slot marks a grip that needs something, like a lance held one-handed
+  while mounted. Profiles that need something say so in the profile dropdown, for example
+  "Lance & Shield (Mounted)". See [Hand rules](#hand-rules).
 - When the hands don't add up, such as an animated shield running out while you hold a
   greatsword, the window lists the problem with a **Resolve** button.
 
@@ -202,8 +204,9 @@ Weapons** setting.
 
 ## Hand rules
 
-Some grips depend on what's happening. Each one is switched on by a buff with a boolean flag (on
-the buff's Advanced tab), so any buff can supply it.
+Some grips depend on what's happening. An animated shield is switched on by a buff with a
+boolean flag (on the buff's Advanced tab). Other grips come from the Grip bonus on a buff or
+feature.
 
 ### Animated shields
 
@@ -217,17 +220,32 @@ the buff's Advanced tab), so any buff can supply it.
   "(Animated Shield)". Equipping it without the buff asks whether to **Drop Shield** or
   **Cancel**.
 
-### Lances
+### Grip bonus
 
-- A lance can be wielded one-handed while a buff with the flag `mounted` is active. Click the
-  chain to switch. While you aren't mounted, the chain is locked, and its tooltip says why.
-- One-handed, a lance adds your Strength once, like any one-handed weapon.
-- A profile can hold a one-handed lance and a shield; its name shows "(Mounted)". Equipping it
-  while you aren't mounted asks whether to **Drop Shield** (the lance goes two-handed) or
-  **Cancel**.
-- Dismounting with the lance in one hand asks you to **Regrip Two-Handed**, which frees the off
-  hand, or **Stow** the lance. With nothing in your off hand, the lance just switches to two
-  hands.
+Needs Roll Bonuses. Add the **Grip (Equipment Profiles)** bonus to a buff or feature, and pick
+the weapons with Roll Bonuses' own targets (weapon group, weapon type, and so on). While the
+item is active, those weapons take the grip.
+
+- **Forces** makes it the weapon's only grip. It applies only to weapons that can't otherwise
+  take that grip, such as a two-handed weapon forced to one hand.
+- **Allows** offers the grip beside the weapon's own. Click the chain to switch.
+- **Other hand can't attack** asks before an attack with your other hand (an off-hand weapon or
+  a shield bash) while the grip is forced: **Attack Anyway** or **Cancel**.
+- One-handed, a weapon adds your Strength once, on the Combat tab and in the roll. Nothing is
+  written to the weapon: when the buff or feature ends, the weapon is back to normal. The
+  weapon's own Held on its sheet keeps its stored value, with a note while a grip is forced.
+- When the grip ends with something in your other hand, you're asked to **Regrip Two-Handed**,
+  which frees the off hand, or **Stow** the weapon. With nothing in the way, the weapon just
+  goes back to two hands.
+- A profile that relies on the grip shows the buff's name, such as "(Mounted)". Without the buff
+  on the actor the grip isn't available: equipping that profile puts the weapon in two hands and
+  says what couldn't be equipped.
+
+Examples:
+
+- **Lance while mounted:** the Mounted buff targets Lance with Grip **Allows 1H**.
+- **Choke Up** (a polearm trick): a Choke Up buff targets the Polearms weapon group with Grip
+  **Forces 1H** and **Other hand can't attack**, plus its -2 attack and damage Changes.
 
 ### Bucklers
 
@@ -298,13 +316,14 @@ changes; `before` and `after` map item IDs to grips (`before` is `null` the firs
 | `registerRule(id, rule)` / `unregisterRule(id)` | Adds a hand rule. |
 
 A rule adds a grip, or forces one, while a requirement holds. The requirement is a boolean flag
-name or a function of the actor. `lapse` says what happens when it stops holding: `"regrab"`
-(the shield prompt), `"regrip"` (the lance prompt), or `"warn"`.
+name or a function of the actor. `add` and `force` can also be functions of `(item, actor)`
+returning the same shapes. `lapse` says what happens when it stops holding: `"regrab"` (the
+shield prompt), `"regrip"` (Regrip Two-Handed / Stow), or `"warn"`.
 
 ```js
-api.hands.registerRule("mountedLance", {
-  applies: (item) => item.system.baseTypes?.includes("Lance"),
-  add: [{ grip: "1h", requires: "mounted", label: "Mounted", icon: "fa-horse" }],
+api.hands.registerRule("exoticBastardSword", {
+  applies: (item) => item.system.baseTypes?.includes("Bastard Sword"),
+  add: [{ grip: "1h", requires: "ewpBastardSword", label: "Exotic Weapon Proficiency", icon: "fa-sword" }],
   lapse: "regrip",
 });
 ```

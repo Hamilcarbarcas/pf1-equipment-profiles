@@ -1,6 +1,7 @@
 /**
  * Unequipped weapons: ask before using one. DESIGN.md §16. Also asks before using a weapon held
- * in a grip it can no longer take (§17.6 fallback).
+ * in a grip it can no longer take (§17.6 fallback), and before an other-hand attack a forced grip
+ * forbids (§19.5).
  *
  * PF1 rolls an unequipped weapon like an equipped one; its `canUse` getter checks `equipped`
  * but nothing calls it. This wraps `ItemPF#use`, the one entry point the sheet, hotbar, token
@@ -10,7 +11,8 @@
 import { MODULE_ID } from "./const.mjs";
 import { KEYS, setting } from "./settings.mjs";
 import { invalidHeld } from "./hands.mjs";
-import { confirmInvalidUse } from "./hand-actions.mjs";
+import { confirmInvalidUse, confirmOtherHand } from "./hand-actions.mjs";
+import { otherHandBlock } from "./grip-bonus.mjs";
 
 const TARGET = "pf1.documents.item.ItemPF.prototype.use";
 
@@ -49,6 +51,8 @@ async function guardedUse(wrapped, ...args) {
   } else if (this.actor && this.system?.equipped === true && invalidHeld(this)) {
     if (!(await confirmInvalidUse(this))) return undefined;
   }
+  const block = otherHandBlock(this, args[0] ?? {});
+  if (block && !(await confirmOtherHand(this, block))) return undefined;
   return wrapped(...args);
 }
 

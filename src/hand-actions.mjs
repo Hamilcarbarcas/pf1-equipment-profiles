@@ -14,7 +14,7 @@ import { itemRef, normalize } from "./store.mjs";
 import { clearSlot, place, release, setGripIn } from "./edit.mjs";
 import { toggleLabel } from "./actor-slots.mjs";
 import { handState } from "./hand-state.mjs";
-import { availableGrips, hasHeld, isShield, liveHeld, mainGrip, rulesFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, hasHeld, isShield, rawStoredHeld, storedHeld, mainGrip, rulesFor } from "./hands.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
@@ -78,7 +78,7 @@ export async function setGrip(item, grip, { gates = true, quiet = true } = {}) {
     }
     return applyProfile(actor, profile, { gates, source: "grip", quiet });
   }
-  if (item.system.held === grip) return { applied: false };
+  if (grip === forcedGrip(item) || rawStoredHeld(item) === grip) return { applied: false };
   await item.update({ "system.held": grip });
   return { applied: true };
 }
@@ -92,7 +92,7 @@ export async function setWielded(item, wield, { gates = true, quiet = true } = {
   if (!actor || item.type !== "weapon") return null;
   const profile = live(actor);
   if (wield) {
-    const held = liveHeld(item);
+    const held = storedHeld(item);
     const grip = availableGrips(item).includes(held) ? held : mainGrip(item).held;
     const result = setGripIn(actor, profile, item, grip);
     if (!result.ok) {
@@ -172,7 +172,7 @@ function stowProfile(actor, weapon) {
 export async function lapseRegrip(actor, weapon) {
   const grip = mainGrip(weapon).held;
   if (!isHeldNow(actor, weapon)) {
-    if (liveHeld(weapon) !== grip) await weapon.update({ "system.held": grip });
+    if (storedHeld(weapon) !== grip) await weapon.update({ "system.held": grip });
     return;
   }
   const profile = regripProfile(actor, weapon);
@@ -223,6 +223,23 @@ export async function confirmInvalidUse(item) {
   if (choice !== "regrip") return false;
   const result = await setGrip(item, mainGrip(item).held, { quiet: false });
   return !!result;
+}
+
+/**
+ * A forced grip forbids attacks with the other hand (§19.5).
+ * @returns {Promise<boolean>} true to go ahead with the use.
+ */
+export async function confirmOtherHand(item, { source, weapon }) {
+  const choice = await ask(`${item.actor?.uuid}:otherHand:${item.id}`, {
+    title: t("PF1EP.Hands.OtherHand.Title"),
+    icon: "fa-solid fa-hand",
+    content: `<p>${t("PF1EP.Hands.OtherHand.Body", { source: `<strong>${esc(source.name)}</strong>`, weapon: `<strong>${esc(weapon.name)}</strong>` })}</p>`,
+    buttons: [
+      { action: "use", label: t("PF1EP.Hands.OtherHand.AttackAnyway"), icon: "fa-solid fa-sword" },
+      { action: "cancel", label: t("Cancel"), icon: "fa-solid fa-xmark", default: true },
+    ],
+  });
+  return choice === "use";
 }
 
 /* -------------------------------------------- */

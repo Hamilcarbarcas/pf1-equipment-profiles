@@ -7,7 +7,7 @@
 
 import { disabledSet, isOff } from "./actor-slots.mjs";
 import { HANDS, occupancy } from "./slots.mjs";
-import { grips, invalidHeld, liveHeld, rulesFor, usage } from "./hands.mjs";
+import { grips, invalidHeld, storedHeld, rulesFor, usage } from "./hands.mjs";
 
 const lapseRule = (item, lapse) => rulesFor(item).find((r) => r.lapse === lapse)?.id ?? null;
 
@@ -33,7 +33,7 @@ export function handState(actor) {
   }
   for (const item of [main, off]) {
     if (!item || !invalidHeld(item)) continue;
-    const held = liveHeld(item);
+    const held = storedHeld(item);
     conflicts.push({ kind: "invalidGrip", items: [item], rule: grips(item).find((g) => g.rule && g.grip === held)?.rule ?? null });
   }
 

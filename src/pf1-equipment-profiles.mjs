@@ -14,6 +14,11 @@ import { registerHandWatch } from "./hand-watch.mjs";
 import { registerGripConfig } from "./sheet/grip-config.mjs";
 import { registerGripChips } from "./sheet/grip-chip.mjs";
 import { registerShieldAC } from "./shield-ac.mjs";
+import { listenForRollBonuses } from "./grip-bonus.mjs";
+import { registerHeldPrep } from "./held-prep.mjs";
+
+// roll-bonuses fires its ready hook during init, so listen before any init hook runs.
+listenForRollBonuses();
 
 Hooks.once("init", () => {
   registerSettings();
@@ -39,5 +44,6 @@ Hooks.once("init", () => {
   registerGripConfig();
   registerGripChips();
   registerShieldAC();
+  registerHeldPrep();
   game.modules.get(MODULE_ID).api = api;
 });

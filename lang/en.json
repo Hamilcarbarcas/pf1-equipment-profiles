@@ -146,11 +146,11 @@
       "ChipInvalid": "Not allowed now: click to fix.",
       "ChipActions": "Set by the action instead: {actions}",
       "ToggleEquip": "Equip in this grip's hand(s)",
-      "ToggleUnequip": "Unequip"
+      "ToggleUnequip": "Unequip",
+      "ForcedNow": "{grip} now ({source})"
     },
     "Hands": {
       "Req": {
-        "Mounted": "Mounted",
         "Animated": "Animated Shield"
       },
       "Nothing": "nothing",
@@ -184,6 +184,11 @@
         "Body": "{profile} needs {needs}. Without it, {items} can't be equipped.",
         "DropShield": "Drop Shield",
         "Without": "Apply Without {items}"
+      },
+      "OtherHand": {
+        "Title": "Other Hand",
+        "Body": "{source} on {weapon}: no attacks with your other hand.",
+        "AttackAnyway": "Attack Anyway"
       }
     },
     "Buckler": {
@@ -191,6 +196,15 @@
     },
     "ShieldBash": {
       "BuffName": "Shield Bash: AC Lost"
+    },
+    "GripBonus": {
+      "Label": "Grip (Equipment Profiles)",
+      "Tooltip": "While this source is active, the targeted weapons take this grip. Forces: the only grip, for weapons that can't otherwise take it. Allows: offered beside the weapon's own grips.",
+      "Mode": "Mode",
+      "Forces": "Forces",
+      "Allows": "Allows",
+      "Grip": "Grip",
+      "NoOtherHand": "Other hand can't attack"
     }
   }
 }

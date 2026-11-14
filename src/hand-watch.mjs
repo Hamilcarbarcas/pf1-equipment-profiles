@@ -4,17 +4,23 @@
  *
  * A lapse is an active item carrying a watched boolean flag being switched off or deleted while
  * no other item still supplies the flag. Item hooks fire on every client; one prompts (§17.6).
+ * A Grip bonus source lapsing is read from the hands instead (§19.6): another source may still
+ * carry the flag while this weapon lost its grip.
  */
 
 import { MODULE_ID } from "./const.mjs";
 import { lapseRegrip, promptRegrab } from "./hand-actions.mjs";
+import { handState } from "./hand-state.mjs";
+import { gripBonusKey } from "./grip-bonus.mjs";
 import {
   allRules,
   availableGrips,
   defaultGrip,
   handsFreeNow,
-  liveHeld,
+  liveGrip,
+  storedHeld,
   requirementMet,
+  ruleEntries,
   rulesFor,
   usage,
   watchedFlags,
@@ -65,11 +71,15 @@ async function run(actor, lost) {
   lastUsage.set(actor.uuid, after);
   if (before && !sameMap(before, after)) Hooks.callAll("pf1EquipmentProfiles.handsChanged", actor, before, after);
 
-  const gone = [...lost].filter((flag) => !requirementMet(actor, flag));
+  const gripKey = gripBonusKey();
+  if (gripKey && lost.has(gripKey) && isPrompter(actor)) await gripLapse(actor);
+
+  const gone = [...lost].filter((flag) => flag !== gripKey && !requirementMet(actor, flag));
   if (!gone.length || !isPrompter(actor)) return;
 
   for (const rule of allRules()) {
-    const entries = [...(rule.add ?? []), ...(rule.force ? [rule.force] : [])];
+    const { add, force } = ruleEntries(rule);
+    const entries = [...add, ...(force ? [force] : [])];
     const hit = entries.find((e) => gone.includes(e.requires));
     if (!hit || !rule.lapse) continue;
     for (const item of [...actor.items]) {
@@ -86,11 +96,24 @@ async function lapse(actor, item, rule, entry) {
       if (defaultGrip(item) === "none" || handsFreeNow(item)) return;
       return promptRegrab(actor, item);
     case "regrip":
-      if (liveHeld(item) !== entry.grip || availableGrips(item).includes(entry.grip)) return;
+      if (storedHeld(item) !== entry.grip || availableGrips(item).includes(entry.grip)) return;
       return lapseRegrip(actor, item);
     case "warn":
       ui.notifications.warn(game.i18n.format("PF1EP.Hands.Lapsed", { item: item.name, actor: actor.name }));
   }
+}
+
+/**
+ * A Grip source ended (§19.6). A main-hand weapon now two-handed beside an off-hand weapon or a
+ * hand-using shield gets Regrip Two-Handed / Stow; with nothing in the way, nothing to ask.
+ */
+async function gripLapse(actor) {
+  const state = handState(actor);
+  const main = state.main;
+  if (!main || main.type !== "weapon" || liveGrip(main) !== "2h") return;
+  const shieldInHand = state.shield && usage(state.shield)?.hands > 0;
+  if (!state.off && !shieldInHand) return;
+  await lapseRegrip(actor, main);
 }
 
 /** Watched flags this item supplied before the change, if the change switched it off. */

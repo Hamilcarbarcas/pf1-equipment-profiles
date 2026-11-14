@@ -29,6 +29,11 @@
         "id": "lib-wrapper",
         "type": "module",
         "reason": "Lets the unequipped-weapon prompt and the buckler penalty share PF1's item use and attack rolls with other modules. Without it both still work, through plain overrides."
+      },
+      {
+        "id": "ckl-roll-bonuses",
+        "type": "module",
+        "reason": "Adds the Grip bonus: a buff or feature that gives the weapons it targets a one-handed or off-hand grip while it is active (a lance while mounted, a polearm choked up)."
       }
     ]
   },

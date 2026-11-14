@@ -46,9 +46,14 @@ matching each release tag.
   Equipping puts the weapon in the hand(s) its grip names and unequips whatever was there.
 - **Animated shields:** while a buff with the boolean flag `animatedShield` is active, the shield
   needs no hand. When it ends, choose **Re-grab** or **Drop**.
-- **Lances** can be wielded one-handed while a buff with the boolean flag `mounted` is active.
-  Dismounting asks to **Regrip Two-Handed** or **Stow** the lance. Profiles that need a buff say
-  so in their name, and equipping one without it asks first.
+- **Grip bonus** (needs Roll Bonuses): a buff or feature with the **Grip (Equipment Profiles)**
+  bonus gives the weapons it targets a one-handed or off-hand grip while it's active. **Forces**
+  makes it the only grip (a polearm choked up); **Allows** offers it beside the weapon's own (a
+  lance while mounted). Optionally, attacks with the other hand ask first. Nothing is written to
+  the weapon, so the grip ends cleanly with the buff; if something is then in the way, choose
+  **Regrip Two-Handed** or **Stow**.
+- **PF1's Strength multiplier follows the grip** on the Combat tab and in rolls, including a
+  weapon whose stored Held it can't take (a greatsword stored as one-handed now gets 1.5×).
 - **Bucklers:** attacking off-hand or two-handed with a buckler worn takes –1 and, in combat,
   costs the buckler's AC until the start of your next turn. Bows and crossbows don't count.
 - API at `game.modules.get("pf1-equipment-profiles").api`, with equip gates and hooks for other

@@ -1,5 +1,6 @@
 // Handedness core (DESIGN.md §17) and the planner/editor on top of it: grips, rules, the Shield
-// slot, the v3 migration, animated shields, mounted lances, grip config, and setGrip.
+// slot, the v3 migration, animated shields, the Grip bonus (lance, Choke Up), prepared Held,
+// grip config, and setGrip.
 //
 // Run from the module root:  node tools/tests/hands.test.mjs
 
@@ -246,19 +247,53 @@ check("D6 lapse conflict: a hand-using shield beside a 2h weapon", () => {
   assert.equal(hands.liveGrip(a.items.get("heavy")), "oh");
 });
 
-/* E. Lance */
+/* E. Grip bonus (§19): the mounted lance and Choke Up, through a stubbed roll-bonuses join */
 
-check("E1 lance grips: fixed 2h unmounted, 1h added mounted, both in a profile", () => {
+const { setGripBonusBackend, registerGripRuleForTests, otherHandBlock } = await src("grip-bonus.mjs");
+const { refreshHeld } = await src("held-prep.mjs");
+const GRIP_KEY = "bonus_pf1ep-grip";
+setGripBonusBackend(
+  { key: GRIP_KEY },
+  {
+    utils: {
+      handleBonusesFor(item, cb) {
+        for (const s of item.actor?.itemFlags?.boolean?.[GRIP_KEY]?.sources ?? []) if (s.targets(item)) cb(null, s);
+      },
+    },
+  }
+);
+registerGripRuleForTests();
+
+function gripSource(name, targets, { grip, mode, noOtherHand = false }) {
+  const flags = { [`${GRIP_KEY}-grip`]: grip, [`${GRIP_KEY}-mode`]: mode, [`${GRIP_KEY}-noOtherHand`]: noOtherHand };
+  return { name, targets, getFlag: (_m, k) => flags[k] };
+}
+const MOUNTED = gripSource("Mounted", (i) => i.system.baseTypes.includes("Lance"), { grip: "1h", mode: "allow" });
+const CHOKE = gripSource("Choke Up", (i) => i.system.weaponGroups.total.has("polearms"), { grip: "1h", mode: "force", noOtherHand: true });
+const withSources = (actor, ...sources) => ((actor.itemFlags.boolean[GRIP_KEY] = { sources }), actor);
+const dropSources = (actor) => (delete actor.itemFlags.boolean[GRIP_KEY], actor);
+
+/** Give an item stored data apart from its prepared data, as Foundry has. */
+function stored(item, held, actions = []) {
+  item._source.system = { held };
+  item.system.held = held;
+  item.actions = actions.map((own) => ({ _source: { held: own }, held: own }));
+  return item;
+}
+
+W.glaive = { id: "glaive", sub: "2h", hands: 2, groups: ["polearms"] };
+W.shortspear = { id: "shortspear", sub: "1h", groups: ["polearms"] };
+
+check("E1 lance grips: fixed 2h without Mounted, 1h added with it", () => {
   const a = makeActor([w("lance")]);
-  const lance = a.items.get("lance");
-  assert.deepEqual(hands.mainGrip(lance), { options: ["2h"], held: "2h", fixed: true });
-  assert.deepEqual(hands.mainGrip(lance, { profile: true }).options, ["2h", "1h"]);
-  const m = makeActor([w("lance")], ["mounted"]);
+  assert.deepEqual(hands.mainGrip(a.items.get("lance")), { options: ["2h"], held: "2h", fixed: true });
+  assert.deepEqual(hands.mainGrip(a.items.get("lance"), { profile: true }).options, ["2h"]);
+  const m = withSources(makeActor([w("lance")]), MOUNTED);
   assert.deepEqual(hands.mainGrip(m.items.get("lance")), { options: ["2h", "1h"], held: "2h", fixed: false });
 });
 
 check("E2 mounted live: lance in, toggled 1h, shield added, applied", () => {
-  const a = makeActor([w("lance"), w("heavy")], ["mounted"]);
+  const a = withSources(makeActor([w("lance"), w("heavy")]), MOUNTED);
   const p = normalize(capture(a));
   assert.ok(edit.place(a, p, "mainHand", a.items.get("lance"), { live: true }).ok);
   assert.equal(p.slots.mainHand.held, "2h");
@@ -266,7 +301,6 @@ check("E2 mounted live: lance in, toggled 1h, shield added, applied", () => {
   assert.equal(p.slots.mainHand.held, "1h");
   assert.ok(edit.place(a, p, "offHand", a.items.get("heavy"), { live: true }).ok);
   assert.equal(p.slots.shield.item.id, "heavy");
-  assert.equal(p.slots.mainHand.held, "1h");
   apply(a, buildPlan(a, p));
   assert.ok(eq(a, "lance") && eq(a, "heavy"));
   assert.equal(a.items.get("lance").system.held, "1h");
@@ -274,44 +308,104 @@ check("E2 mounted live: lance in, toggled 1h, shield added, applied", () => {
 
 check("E3 unmounted live: the lance's grip is locked", () => {
   const a = makeActor([w("lance", { equipped: true, held: "2h" })]);
-  const p = normalize(capture(a));
-  assert.equal(edit.toggleHeld(a, p, { live: true }), false);
+  assert.equal(edit.toggleHeld(a, normalize(capture(a)), { live: true }), false);
 });
 
-check("E4 a 1h-lance-and-shield profile, unmounted: unmet, lance 2h, shield dropped", () => {
+check("E4 a 1h-lance-and-shield profile, unmounted: lance 2h, shield dropped", () => {
   const a = makeActor([w("lance"), w("heavy")]);
-  const p = profile({ mainHand: slot(a, "lance", "1h"), shield: slot(a, "heavy", "oh") });
-  const plan = buildPlan(a, p);
-  assert.deepEqual(plan.unmet.map((u) => u.requires), ["mounted"]);
+  const plan = buildPlan(a, profile({ mainHand: slot(a, "lance", "1h"), shield: slot(a, "heavy", "oh") }));
   assert.deepEqual(ops(plan), ["equip:lance@2h"]);
   assert.deepEqual(plan.skipped.map((s) => `${s.item.id}:${s.reason}`), ["heavy:twoHanded"]);
-  assert.deepEqual(profileRequirements(a, p).map((r) => [r.requires, r.met]), [["mounted", false]]);
 });
 
-check("E5 the same profile, mounted: lance 1h and shield", () => {
-  const a = makeActor([w("lance"), w("heavy")], ["mounted"]);
-  const plan = buildPlan(a, profile({ mainHand: slot(a, "lance", "1h"), shield: slot(a, "heavy", "oh") }));
+check("E5 the same profile, mounted: lance 1h and shield; Mounted named as its requirement", () => {
+  const a = withSources(makeActor([w("lance"), w("heavy")]), MOUNTED);
+  const p = profile({ mainHand: slot(a, "lance", "1h"), shield: slot(a, "heavy", "oh") });
+  const plan = buildPlan(a, p);
   assert.equal(plan.unmet.length, 0);
   assert.deepEqual(ops(plan), ["equip:heavy", "equip:lance@1h"]);
+  assert.deepEqual(profileRequirements(a, p).map((r) => [r.label, r.met]), [["Mounted", true]]);
 });
 
-check("E6 dismounted with a 1h lance: kept as held and flagged invalid", () => {
-  const a = makeActor([w("lance", { equipped: true, held: "1h" }), w("heavy", { equipped: true })]);
-  const lance = a.items.get("lance");
-  assert.equal(hands.invalidHeld(lance), true);
-  assert.equal(hands.liveGrip(lance), "1h");
-  assert.deepEqual(ops(buildPlan(a, profile({ mainHand: slot(a, "lance", "2h") }))), ["regrip:lance@2h", "unequip:heavy"]);
+check("E6 dismounted with a stored 1h lance: two-handed again, prepared Held follows, shield conflicts", () => {
+  const a = makeActor([w("lance", { equipped: true }), w("heavy", { equipped: true })]);
+  const lance = stored(a.items.get("lance"), "1h");
+  assert.equal(hands.invalidHeld(lance), false);
+  assert.equal(hands.liveGrip(lance), "2h");
+  refreshHeld(a);
+  assert.equal(lance.system.held, "2h");
+  assert.equal(lance._source.system.held, "1h");
+  assert.deepEqual(handState(a).conflicts.map((c) => c.kind), ["overBudget"]);
 });
 
-check("E7 profile mode: a shield beside a lance regrips it to 1h and records Mounted", () => {
+check("E7 profile mode, unmounted: a shield beside a lance goes hands-free like a greatsword", () => {
   const a = makeActor([w("lance"), w("heavy")]);
   const p = profile({});
   assert.ok(edit.place(a, p, "mainHand", a.items.get("lance")).ok);
-  assert.equal(p.slots.mainHand.held, "2h");
   assert.ok(edit.place(a, p, "shield", a.items.get("heavy")).ok);
+  assert.equal(p.slots.mainHand.held, "2h");
+  assert.equal(p.slots.shield.held, "none");
+});
+
+check("E8 Choke Up forces 1h on a glaive; a shield fits; nothing stores the forced grip", () => {
+  const a = withSources(makeActor([w("glaive", { equipped: true }), w("heavy")]), CHOKE);
+  const glaive = stored(a.items.get("glaive"), "2h");
+  assert.deepEqual(hands.availableGrips(glaive), ["1h"]);
+  assert.equal(hands.forcedGrip(glaive), "1h");
+  assert.equal(hands.usage(glaive).side, "main");
+  const p = normalize(capture(a));
   assert.equal(p.slots.mainHand.held, "1h");
-  assert.equal(p.slots.shield.held, "oh");
-  assert.deepEqual(profileRequirements(a, p).map((r) => r.requires), ["mounted"]);
+  assert.ok(edit.place(a, p, "offHand", a.items.get("heavy"), { live: true }).ok);
+  const plan = buildPlan(a, p);
+  assert.deepEqual(ops(plan), ["equip:heavy"]);
+  assert.ok(toUpdates(a, plan.changes).every((u) => !("system.held" in u)));
+  apply(a, plan);
+  assert.ok(isCurrent(a, normalize(capture(a))));
+});
+
+check("E9 Forces skips a polearm that already takes the grip", () => {
+  const a = withSources(makeActor([w("shortspear", { equipped: true, held: "1h" })]), CHOKE);
+  const spear = a.items.get("shortspear");
+  assert.equal(hands.forcedGrip(spear), null);
+  assert.deepEqual(hands.availableGrips(spear), ["1h", "2h", "oh"]);
+});
+
+check("E10 prepared Held: forced on, action Held overridden, both restored when the source ends", () => {
+  const a = withSources(makeActor([w("glaive", { equipped: true })]), CHOKE);
+  const glaive = stored(a.items.get("glaive"), "2h", ["2h", null]);
+  refreshHeld(a);
+  assert.equal(glaive.system.held, "1h");
+  assert.equal(glaive._source.system.held, "2h");
+  assert.deepEqual(glaive.actions.map((x) => x.held), ["1h", null]);
+  refreshHeld(a);
+  assert.equal(glaive.system.held, "1h");
+  dropSources(a);
+  refreshHeld(a);
+  assert.equal(glaive.system.held, "2h");
+  assert.deepEqual(glaive.actions.map((x) => x.held), ["2h", null]);
+});
+
+check("E11 prepared Held: a stray stored 1h on a greatsword reads 2h; a valid one is left alone", () => {
+  const a = makeActor([w("greatsword"), w("longsword")]);
+  const gs = stored(a.items.get("greatsword"), "1h");
+  const ls = stored(a.items.get("longsword"), "");
+  refreshHeld(a);
+  assert.equal(gs.system.held, "2h");
+  assert.equal(ls.system.held, "");
+});
+
+check("E12 Choke Up: shield bash and off-hand weapons warn; the glaive itself and Mounted don't", () => {
+  const a = withSources(makeActor([w("glaive", { equipped: true }), w("heavy", { equipped: true })]), CHOKE);
+  a.items.get("heavy").defaultAction = { hasAttack: true };
+  assert.equal(otherHandBlock(a.items.get("heavy"))?.source.name, "Choke Up");
+  assert.equal(otherHandBlock(a.items.get("glaive")), null);
+
+  const b = withSources(makeActor([w("glaive", { equipped: true }), w("dagger", { equipped: true, held: "oh" })]), CHOKE);
+  assert.equal(otherHandBlock(b.items.get("dagger"))?.weapon.id, "glaive");
+
+  const c = withSources(makeActor([w("lance", { equipped: true, held: "1h" }), w("heavy", { equipped: true })]), MOUNTED);
+  c.items.get("heavy").defaultAction = { hasAttack: true };
+  assert.equal(otherHandBlock(c.items.get("heavy")), null);
 });
 
 /* F. Grip config */
@@ -412,9 +506,9 @@ check("I1 a hand-using shield beside a 2h weapon or an off-hand weapon conflicts
   assert.equal(handState(c).used, 2);
 });
 
-check("I2 a dismounted 1h lance is an invalidGrip conflict", () => {
-  const a = makeActor([w("lance", { equipped: true, held: "1h" })]);
-  assert.deepEqual(handState(a).conflicts.map((c) => [c.kind, c.rule]), [["invalidGrip", "mountedLance"]]);
+check("I2 a grip config edit leaves a stored Held outside it: an invalidGrip conflict", () => {
+  const a = makeActor([w("longsword", { equipped: true, held: "2h", grips: ["1h", "oh"] })]);
+  assert.deepEqual(handState(a).conflicts.map((c) => c.kind), ["invalidGrip"]);
 });
 
 /* J. Buckler penalty (§17.9) */
