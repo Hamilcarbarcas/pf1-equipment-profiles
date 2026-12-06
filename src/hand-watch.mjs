@@ -17,6 +17,7 @@ import {
   availableGrips,
   defaultGrip,
   handsFreeNow,
+  isWeaponLike,
   liveGrip,
   storedHeld,
   requirementMet,
@@ -110,7 +111,7 @@ async function lapse(actor, item, rule, entry) {
 async function gripLapse(actor) {
   const state = handState(actor);
   const main = state.main;
-  if (!main || main.type !== "weapon" || liveGrip(main) !== "2h") return;
+  if (!main || !isWeaponLike(main) || liveGrip(main) !== "2h") return;
   const shieldInHand = state.shield && usage(state.shield)?.hands > 0;
   if (!state.off && !shieldInHand) return;
   await lapseRegrip(actor, main);

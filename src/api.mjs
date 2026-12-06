@@ -8,9 +8,10 @@ import { registerGate, unregisterGate } from "./gates.mjs";
 import { isCurrent } from "./plan.mjs";
 import { deleteProfile, findProfile, listProfiles, writeProfile } from "./store.mjs";
 import { EquipWindow } from "./apps/equip-window.mjs";
-import { availableGrips, grips, registerRule, unregisterRule, usage } from "./hands.mjs";
+import { availableGrips, grips, isWeaponLike, registerRule, unregisterRule, usage } from "./hands.mjs";
+import { registerHeld, unregisterHeld } from "./held-providers.mjs";
 import { handState } from "./hand-state.mjs";
-import { resolveConflicts, setGrip } from "./hand-actions.mjs";
+import { resolveConflicts, setGrip, setWielded } from "./hand-actions.mjs";
 
 /** Document, UUID, id or name; nothing → selected token's actor, then the assigned character. */
 export function resolveActor(actor) {
@@ -94,10 +95,16 @@ export const api = {
       return handState(need(actor));
     },
     setGrip,
+    /** Equip into the grip's hand(s), or unequip, through the live edit (§17.8). */
+    setWielded,
     resolve(actor) {
       return resolveConflicts(need(actor));
     },
     registerRule,
     unregisterRule,
+    /** Held-item providers (§20). */
+    registerHeld,
+    unregisterHeld,
+    isWeaponLike,
   },
 };

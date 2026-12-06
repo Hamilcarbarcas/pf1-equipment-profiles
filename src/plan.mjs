@@ -5,7 +5,7 @@
 import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { findInContainer, resolveRef } from "./match.mjs";
 import { RINGS, SHIELD, SLOTS, fits, kindOf, occupancy } from "./slots.mjs";
-import { availableGrips, forcedGrip, liveGrip, rawStoredHeld, mainGrip, requirementFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, isWeaponLike, liveGrip, rawStoredHeld, mainGrip, requirementFor } from "./hands.mjs";
 
 const sameName = (item, ref) => item.type === ref.type && item._source.name === ref.name;
 
@@ -84,7 +84,7 @@ export function buildPlan(actor, profile) {
     const wantHeld = key === "offHand" ? "oh" : key === "mainHand" ? slot.held : null;
     const item = resolveRef(actor, slot.item, {
       claimed,
-      inSlot: (i) => bucket.get(i.id) === bucketFor(key) && (i.type !== "weapon" || !wantHeld || liveGrip(i) === wantHeld),
+      inSlot: (i) => bucket.get(i.id) === bucketFor(key) && (!isWeaponLike(i) || !wantHeld || liveGrip(i) === wantHeld),
       replaceable,
     });
     if (!item) {
@@ -205,7 +205,7 @@ export function buildPlan(actor, profile) {
       slot,
       kind: kindOf(item),
       op,
-      from: { equipped: item.system.equipped === true, held: item.type === "weapon" ? liveGrip(item) : null },
+      from: { equipped: item.system.equipped === true, held: isWeaponLike(item) ? liveGrip(item) : null },
       to,
       cost: null,
     });

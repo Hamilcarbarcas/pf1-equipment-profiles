@@ -557,4 +557,55 @@ check("K2 Improved Shield Bash, animated, unequipped, buckler, or a non-melee ac
   assert.equal(bash(makeActor([w("longsword", { equipped: true })]), "longsword"), null);
 });
 
+/* L. Held-item providers (§20) */
+
+const providers = await src("held-providers.mjs");
+const { occupancy, regionOf } = await src("slots.mjs");
+providers.registerHeld("test", {
+  test: (item) => !!item.flags?.test?.cls,
+  grips: (item) => ({ light: ["1h", "oh"], one: ["1h", "2h", "oh"], two: ["2h"] })[item.flags.test.cls],
+});
+const claimed = (id, cls, extra = {}) => {
+  const def = { id, type: extra.type ?? "loot", ...extra };
+  return { def, cls };
+};
+function makeClaimedActor(list) {
+  const a = makeActor(list.map((e) => e.def ?? e));
+  list.forEach((e, i) => { if (e.cls) a.items[i].flags = { test: { cls: e.cls } }; });
+  return a;
+}
+
+check("L1 a claimed loot item is weapon-like and goes in a hand", () => {
+  const a = makeClaimedActor([claimed("torch", "light", { equipped: true, held: "1h" })]);
+  const torch = a.items.get("torch");
+  assert.equal(hands.isWeaponLike(torch), true);
+  assert.equal(regionOf(torch), "hand");
+  assert.deepEqual(hands.availableGrips(torch), ["1h", "oh"]);
+  assert.equal(occupancy(a).mainHand[0]?.id, "torch");
+  assert.deepEqual(hands.usage(torch), { grip: "1h", hands: 1, side: "main" });
+});
+
+check("L2 a two-handed claimed item is two-handed only and clears the off hand", () => {
+  const a = makeClaimedActor([w("dagger", { equipped: true, held: "oh" }), claimed("chair", "two")]);
+  assert.equal(hands.isTwoHandedOnly(a.items.get("chair")), true);
+  const plan = buildPlan(a, profile({ mainHand: slot(a, "chair", "2h") }));
+  assert.deepEqual(ops(plan), ["equip:chair@2h", "unequip:dagger"]);
+});
+
+check("L3 a light claimed item goes off-hand beside a longsword", () => {
+  const a = makeClaimedActor([w("longsword", { equipped: true, held: "1h" }), claimed("bottle", "light")]);
+  const p = normalize(capture(a));
+  assert.equal(edit.place(a, p, "offHand", a.items.get("bottle"), { live: true }).ok, true);
+  assert.deepEqual(ops(buildPlan(a, p)), ["equip:bottle@oh"]);
+});
+
+check("L4 capture: false keeps a stand-in out of profiles, but a profile's hand still replaces it", () => {
+  providers.registerHeld("standin", { test: (item) => item.id === "generic", grips: () => ["1h", "2h", "oh"], capture: false });
+  const a = makeActor([{ id: "generic", type: "attack", equipped: true, held: "1h" }, w("longsword")]);
+  assert.equal(capture(a).slots.mainHand.state, "ignore");
+  const plan = buildPlan(a, profile({ mainHand: slot(a, "longsword", "1h") }));
+  assert.deepEqual(ops(plan), ["equip:longsword@1h", "unequip:generic"]);
+  providers.unregisterHeld("standin");
+});
+
 console.log(`hands.test.mjs: ${passed} checks passed`);

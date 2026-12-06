@@ -28,7 +28,7 @@ import {
   regionOf,
   slotLabel,
 } from "../slots.mjs";
-import { MAIN_GRIPS, canOffHand, defaultGrip, grips, isShield, mainGrip, requirementFor } from "../hands.mjs";
+import { MAIN_GRIPS, canOffHand, defaultGrip, grips, isShield, isWeaponLike, mainGrip, requirementFor } from "../hands.mjs";
 import { handState } from "../hand-state.mjs";
 import { resolveConflicts } from "../hand-actions.mjs";
 import { deleteProfile, findProfile, listProfiles, normalize, refLabel, writeProfile } from "../store.mjs";
@@ -232,7 +232,7 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
     let link = null;
-    if (mainItem?.type === "weapon" && !isOff("mainHand", disabled) && !isOff("offHand", disabled)) {
+    if (isWeaponLike(mainItem) && !isOff("mainHand", disabled) && !isOff("offHand", disabled)) {
       const grip = mainGrip(mainItem, { profile: !this.live });
       // Live, a main-hand grip waiting on a rule locks the chain and says why (§17.8).
       const waiting = this.live ? grips(mainItem).find((g) => MAIN_GRIPS.includes(g.grip) && g.rule && !g.met) : null;
@@ -266,7 +266,7 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     const warnings = [];
     for (const key of ["mainHand", "offHand"]) {
       const item = resolved[key];
-      if (item?.type !== "weapon") continue;
+      if (!isWeaponLike(item)) continue;
       const actions = (item.actions ?? []).filter((a) => a.hasAttack && a.held).map((a) => a.name);
       if (actions.length) warnings.push(t("PF1EP.Warn.HeldHidden", { item: item.name, actions: actions.join(", ") }));
     }
@@ -355,7 +355,7 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         blocked: !!blockedBy,
         blockedHint: blockedBy ? t("PF1EP.Window.SlotDisabled", { slot: toggleLabel(blockedBy) }) : "",
       };
-      if (item.type === "weapon") at.weapons.items.push(view);
+      if (isWeaponLike(item)) at.weapons.items.push(view);
       else if (item.type === "equipment" && ["armor", "shield"].includes(item.subType)) at.armor.items.push(view);
       else if (item.type === "equipment") at.worn.items.push(view);
       else at.other.items.push(view);

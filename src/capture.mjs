@@ -6,12 +6,16 @@ import { PROFILE_VERSION, blankSlots, itemRef } from "./store.mjs";
 import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { RINGS, SHIELD, occupancy } from "./slots.mjs";
 import { liveGrip } from "./hands.mjs";
+import { providerFor } from "./held-providers.mjs";
 
 const itemSlot = (item, held = null) => ({ state: "item", item: itemRef(item), held });
 
 /** Unoccupied slots stay Ignore. */
 export function capture(actor) {
   const occ = occupancy(actor);
+  // A provider's stand-ins (§20.1) stay out of profiles: the hand reads as untouched.
+  const kept = (item) => providerFor(item)?.capture !== false;
+  for (const key of ["mainHand", "offHand", "other"]) occ[key] = occ[key].filter(kept);
   const slots = blankSlots();
   const other = [];
 

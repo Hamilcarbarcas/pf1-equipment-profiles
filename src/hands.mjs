@@ -6,6 +6,7 @@
  */
 
 import { MODULE_ID } from "./const.mjs";
+import { isClaimed, providerGrips } from "./held-providers.mjs";
 
 /** Configurable grips (§17.3), in chip order. */
 export const GRIPS = ["1h", "2h", "oh"];
@@ -27,20 +28,26 @@ export const isBuckler = (item) => isShield(item) && item.system.equipmentSubtyp
  * Two-handed by type alone (§3.3): PF1's Two-Handed type, or its "Hands" field at 2 or more
  * (how bows, crossbows, and long guns are marked).
  */
-export const isTwoHandedOnly = (item) =>
-  item?.type === "weapon" && (item.system.weaponSubtype === "2h" || (Number(item.system.hands) || 1) >= 2);
+export function isTwoHandedOnly(item) {
+  if (item?.type === "weapon") return item.system.weaponSubtype === "2h" || (Number(item.system.hands) || 1) >= 2;
+  const claimed = providerGrips(item);
+  return !!claimed && claimed.length === 1 && claimed[0] === "2h";
+}
+
+/** A weapon, or an item a held provider claims (§20): held in a hand like one. */
+export const isWeaponLike = (item) => item?.type === "weapon" || isClaimed(item);
 
 export const isNaturalAttack = (item) => item?.type === "attack" && item.subType === "natural";
 
-/** Items with PF1's Held field: weapons and non-natural attacks. */
-export const hasHeld = (item) => item?.type === "weapon" || (item?.type === "attack" && !isNaturalAttack(item));
+/** Items with PF1's Held field: weapons, non-natural attacks, and claimed items (§20). */
+export const hasHeld = (item) => isWeaponLike(item) || (item?.type === "attack" && !isNaturalAttack(item));
 
 /**
  * A grip means something for it: a weapon, or an attack with an attack roll. PF1 gives every
  * non-natural attack a Held, so rollless ones (pf1-companions' Command Companion) need this.
  */
 export const gripMatters = (item) =>
-  item?.type === "weapon" || (hasHeld(item) && (item.actions ?? []).some((a) => a.hasAttack));
+  isWeaponLike(item) || (hasHeld(item) && (item.actions ?? []).some((a) => a.hasAttack));
 
 const normalHeld = (held) => (held === "2h" || held === "oh" ? held : "1h");
 
@@ -65,6 +72,8 @@ export function gripConfig(item) {
 /** Grips from type and Hands alone (§17.2). */
 export function derivedGrips(item) {
   if (isShield(item)) return isBuckler(item) ? ["none"] : ["oh"];
+  const claimed = providerGrips(item);
+  if (claimed) return claimed;
   if (item?.type === "attack") return isNaturalAttack(item) ? [] : [...GRIPS];
   if (item?.type !== "weapon") return [];
   if (isTwoHandedOnly(item)) return ["2h"];
@@ -233,7 +242,7 @@ export function mainGrip(item, opts = {}) {
   return { options, held: options.includes(def) ? def : (options[0] ?? "1h"), fixed: options.length < 2 };
 }
 
-export const canOffHand = (item, opts = {}) => item?.type === "weapon" && availableGrips(item, opts).includes("oh");
+export const canOffHand = (item, opts = {}) => isWeaponLike(item) && availableGrips(item, opts).includes("oh");
 
 /** A shield under a forced hands-free grip right now (an animated shield, §17.4). */
 export const handsFreeNow = (item) => grips(item).some((g) => g.forced && g.met && g.grip === "none");
@@ -261,7 +270,7 @@ export function liveGrip(item) {
 /** Hands an equipped weapon or shield uses now, or null. */
 export function usage(item) {
   if (item?.system?.equipped !== true) return null;
-  if (item.type !== "weapon" && !isShield(item)) return null;
+  if (!isWeaponLike(item) && !isShield(item)) return null;
   const grip = liveGrip(item);
   return { grip, hands: handsOf(grip), side: sideOf(grip) };
 }

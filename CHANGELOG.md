@@ -6,6 +6,11 @@ matching each release tag.
 ## [Unreleased]
 
 ### Added
+- **Other modules' items can be held like weapons** (held-item providers, `api.hands.registerHeld`):
+  they take a hand, have a grip, show the grip chip and equip toggle on the Combat tab, get the
+  unequipped prompt, and show in the equipment window's hand slots. A provider can keep its items out
+  of saved profiles, skip the prompt for uses not made in hand, or ask something before equipping.
+  `api.hands` also gains `setWielded` and `isWeaponLike`.
 - **Shield bash costs the shield's AC** until the start of your next turn, as the rules say, unless
   you have Improved Shield Bash (read from the `improvedShieldBash` boolean flag). Uses the same
   temporary buff as the buckler's arm-in-use rule.

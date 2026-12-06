@@ -9,14 +9,15 @@
  */
 
 import { CSS, MODULE_ID } from "../const.mjs";
-import { GRIPS, availableGrips, gripMatters, invalidHeld, liveGrip, storedHeld } from "../hands.mjs";
+import { GRIPS, availableGrips, gripMatters, invalidHeld, isWeaponLike, liveGrip, storedHeld } from "../hands.mjs";
 import { setGrip, setWielded } from "../hand-actions.mjs";
+import { providerFor } from "../held-providers.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 
 function chip(item) {
   const options = availableGrips(item).filter((g) => GRIPS.includes(g));
-  const current = item.type === "weapon" && item.system.equipped === true ? liveGrip(item) : storedHeld(item);
+  const current = isWeaponLike(item) && item.system.equipped === true ? liveGrip(item) : storedHeld(item);
   const invalid = item.system.equipped === true && invalidHeld(item);
   const clickable = options.length > 1 || !options.includes(current);
 
@@ -43,11 +44,11 @@ function chip(item) {
   return el;
 }
 
-/** Attack items have no equipped state; they get a spacer so their chips line up. */
+/** Attack items have no equipped state; they get a spacer so their chips line up. Claimed items (§20) do. */
 function equipToggle(item) {
   const el = document.createElement("a");
   el.className = `${CSS}equip-toggle`;
-  if (item.type !== "weapon") {
+  if (!isWeaponLike(item)) {
     el.classList.add("spacer");
     return el;
   }
@@ -59,7 +60,9 @@ function equipToggle(item) {
   el.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    setWielded(item, !equipped).catch((err) => console.error(`${MODULE_ID} | equip toggle failed`, err));
+    const onEquip = !equipped ? providerFor(item)?.onEquip : null;
+    const done = onEquip ? Promise.resolve(onEquip(item)) : setWielded(item, !equipped);
+    done.catch((err) => console.error(`${MODULE_ID} | equip toggle failed`, err));
   });
   return el;
 }

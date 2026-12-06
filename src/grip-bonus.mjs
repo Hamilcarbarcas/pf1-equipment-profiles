@@ -9,7 +9,7 @@
  */
 
 import { MODULE_ID } from "./const.mjs";
-import { baseGrips, grips, hasHeld, isShield, registerRule, storedHeld, usage, watchFlag } from "./hands.mjs";
+import { baseGrips, grips, hasHeld, isShield, isWeaponLike, registerRule, storedHeld, usage, watchFlag } from "./hands.mjs";
 
 const RB_MODULE_ID = "ckl-roll-bonuses";
 export const GRIP_RULE = "rollBonusGrip";
@@ -115,7 +115,7 @@ function otherHandUse(item, options = {}) {
     const action = options.actionId ? item.actions?.get?.(options.actionId) : item.defaultAction;
     return !!action?.hasAttack;
   }
-  if (item.type === "weapon" && item.system?.equipped === true) return usage(item)?.side === "off";
+  if (isWeaponLike(item) && item.system?.equipped === true) return usage(item)?.side === "off";
   return hasHeld(item) && storedHeld(item) === "oh";
 }
 
@@ -128,7 +128,7 @@ export function otherHandBlock(item, options = {}) {
   if (!actor || !BonusClass || !actor.itemFlags?.boolean?.[BonusClass.key]?.sources?.length) return null;
   if (!otherHandUse(item, options)) return null;
   for (const weapon of actor.items) {
-    if (weapon === item || weapon.type !== "weapon" || weapon.system?.equipped !== true) continue;
+    if (weapon === item || !isWeaponLike(weapon) || weapon.system?.equipped !== true) continue;
     const g = grips(weapon).find((e) => e.forced && e.met && e.rule === GRIP_RULE);
     if (g && sourceConfig(g.source).noOtherHand) return { source: g.source, weapon };
   }

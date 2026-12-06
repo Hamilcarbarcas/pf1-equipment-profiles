@@ -10,7 +10,8 @@
 
 import { MODULE_ID } from "./const.mjs";
 import { KEYS, setting } from "./settings.mjs";
-import { invalidHeld } from "./hands.mjs";
+import { invalidHeld, isWeaponLike } from "./hands.mjs";
+import { providerFor } from "./held-providers.mjs";
 import { confirmInvalidUse, confirmOtherHand } from "./hand-actions.mjs";
 import { otherHandBlock } from "./grip-bonus.mjs";
 
@@ -25,9 +26,22 @@ export function setUnequippedEnabled(value) {
 
 export const unequippedEnabled = () => enabled;
 
-/** A weapon on an actor that is not equipped. */
+/** A weapon (or claimed item, §20) on an actor that is not equipped. */
 export function isUnequippedWeapon(item) {
-  return item?.type === "weapon" && !!item.actor && item.system?.equipped !== true;
+  return isWeaponLike(item) && !!item.actor && item.system?.equipped !== true;
+}
+
+/**
+ * A claimed item's use that isn't made in hand (a torch's Light action) skips the guard; one whose
+ * provider has its own unequipped flow runs that instead of the prompt (§20.1).
+ * @returns {Promise<boolean|null>} null when the default prompt applies.
+ */
+async function providerUnequipped(item, options) {
+  const provider = providerFor(item);
+  if (!provider) return null;
+  if (provider.usesHand && !provider.usesHand(item, options ?? {})) return true;
+  if (provider.unequippedUse) return !!(await provider.unequippedUse(item, options ?? {}));
+  return null;
 }
 
 /** Resolves true to go ahead. Closing the dialog cancels. */
@@ -47,7 +61,9 @@ async function confirmUse(item) {
 
 async function guardedUse(wrapped, ...args) {
   if (enabled && isUnequippedWeapon(this)) {
-    if (!(await confirmUse(this))) return undefined;
+    const handled = await providerUnequipped(this, args[0]);
+    if (handled === false) return undefined;
+    if (handled === null && !(await confirmUse(this))) return undefined;
   } else if (this.actor && this.system?.equipped === true && invalidHeld(this)) {
     if (!(await confirmInvalidUse(this))) return undefined;
   }

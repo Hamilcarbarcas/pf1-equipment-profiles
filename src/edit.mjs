@@ -11,7 +11,7 @@
 import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { resolveRef } from "./match.mjs";
 import { BARS, HANDS, RINGS, SHIELD, SLOTS, fits, fitsBar } from "./slots.mjs";
-import { availableGrips, canOffHand, defaultGrip, isShield, liveGrip, mainGrip } from "./hands.mjs";
+import { availableGrips, canOffHand, defaultGrip, isShield, isWeaponLike, liveGrip, mainGrip } from "./hands.mjs";
 import { itemRef } from "./store.mjs";
 
 export const IGNORE = () => ({ state: "ignore", item: null, held: null });
@@ -113,8 +113,8 @@ export function place(actor, profile, key, item, { live = false } = {}) {
   // A shield goes on the arm, a weapon dropped on the shield goes in the off hand (§17.8), and a
   // weapon that can't go off-hand, dropped there, means "wield it": main hand (§3.3).
   if (HANDS.includes(key) && isShield(item)) key = SHIELD;
-  if (key === SHIELD && item.type === "weapon") key = "offHand";
-  if (key === "offHand" && item.type === "weapon" && !canOffHand(item, opts)) key = "mainHand";
+  if (key === SHIELD && isWeaponLike(item)) key = "offHand";
+  if (key === "offHand" && isWeaponLike(item) && !canOffHand(item, opts)) key = "mainHand";
 
   // Disabled on this actor (§3.7): the target slot, or every slot the item could use.
   const off = disabledSet(actor);

@@ -314,6 +314,9 @@ changes; `before` and `after` map item IDs to grips (`before` is `null` the firs
 | `setGrip(item, grip, { gates })` | Switches a weapon or attack to a grip, through the same path as the equipment window. |
 | `resolve(actor)` | Reopens the prompt for each conflict. |
 | `registerRule(id, rule)` / `unregisterRule(id)` | Adds a hand rule. |
+| `setWielded(item, wield, { gates, quiet })` | Equips an item into the hand(s) its grip names, or unequips it, through the same path as the equipment window. |
+| `isWeaponLike(item)` | A weapon, or an item a held-item provider claims. |
+| `registerHeld(id, provider)` / `unregisterHeld(id)` | Adds a held-item provider (below). |
 
 A rule adds a grip, or forces one, while a requirement holds. The requirement is a boolean flag
 name or a function of the actor. `add` and `force` can also be functions of `(item, actor)`
@@ -325,5 +328,27 @@ api.hands.registerRule("exoticBastardSword", {
   applies: (item) => item.system.baseTypes?.includes("Bastard Sword"),
   add: [{ grip: "1h", requires: "ewpBastardSword", label: "Exotic Weapon Proficiency", icon: "fa-sword" }],
   lapse: "regrip",
+});
+```
+
+**Held-item providers** let another module have its own items held like weapons: an improvised
+weapon, a torch. A claimed item takes a hand slot, has a grip, shows the grip chip and equip toggle
+on the Combat tab, and gets the unequipped prompt. It keeps its state in PF1's `system.equipped`
+and `system.held`, whatever its type.
+
+| Provider member | |
+| --- | --- |
+| `test(item)` | Claims the item. The first provider to claim it wins. |
+| `grips(item)` | Its grips, e.g. `["1h", "oh"]`. |
+| `capture` | `false` leaves the item out of saved profiles. Default `true`. |
+| `usesHand(item, options)` | Optional. `false` for a use not made in hand (`options.actionId`); it skips the unequipped prompt. |
+| `unequippedUse(item, options)` | Optional. Replaces the unequipped prompt; resolve `true` to go ahead. |
+| `onEquip(item)` | Optional. The Combat tab's equip toggle calls this instead of equipping. |
+
+```js
+api.hands.registerHeld("my-torches", {
+  test: (item) => item.name === "Torch",
+  grips: () => ["1h", "oh"],
+  usesHand: (item, { actionId }) => item.actions.get(actionId)?.hasAttack ?? true,
 });
 ```

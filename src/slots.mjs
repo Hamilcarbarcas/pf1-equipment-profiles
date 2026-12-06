@@ -3,7 +3,8 @@
  */
 
 import { MODULE_ID } from "./const.mjs";
-import { canOffHand, isShield, liveGrip } from "./hands.mjs";
+import { canOffHand, isShield, isWeaponLike, liveGrip } from "./hands.mjs";
+import { isClaimed } from "./held-providers.mjs";
 
 export { isBuckler, isShield, isTwoHandedOnly, storedHeld } from "./hands.mjs";
 
@@ -68,6 +69,7 @@ export function slotLabel(key) {
 
 /** Item types the inventory tab offers an equip toggle for. */
 export function isEquippable(item) {
+  if (isClaimed(item)) return true;
   if (!item?.isPhysical) return false;
   switch (item.type) {
     case "weapon":
@@ -84,7 +86,7 @@ export function isEquippable(item) {
 /** "hand" | "ring" | "other" | a worn slot key, or null when not equippable. */
 export function regionOf(item) {
   if (!isEquippable(item)) return null;
-  if (item.type === "weapon") return "hand";
+  if (isWeaponLike(item)) return "hand";
   if (item.type !== "equipment") return "other";
   switch (item.subType) {
     case "armor":
@@ -103,7 +105,7 @@ export function regionOf(item) {
 
 /** Change `kind` (§7.2). */
 export function kindOf(item) {
-  if (item.type === "weapon") return "weapon";
+  if (isWeaponLike(item)) return "weapon";
   if (item.type === "equipment") {
     if (item.subType === "shield") return "shield";
     if (item.subType === "armor") return "armor";
@@ -147,7 +149,7 @@ export function fits(item, slot, opts = {}) {
   if (!region) return false;
   switch (slot) {
     case "mainHand":
-      return item.type === "weapon";
+      return isWeaponLike(item);
     case "offHand":
       return canOffHand(item, opts);
     case "shield":
@@ -179,7 +181,7 @@ export const fitsBar = (item, bar) => fitsOther(item) && barOf(item) === bar;
 /** Other holds extra weapons, clothing, and anything without a slot (§3.2). */
 export function fitsOther(item) {
   const region = regionOf(item);
-  return region === "other" || item.type === "weapon";
+  return region === "other" || isWeaponLike(item);
 }
 
 /**

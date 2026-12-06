@@ -13,8 +13,9 @@ import { buildPlan } from "./plan.mjs";
 import { itemRef, normalize } from "./store.mjs";
 import { clearSlot, place, release, setGripIn } from "./edit.mjs";
 import { toggleLabel } from "./actor-slots.mjs";
+import { occupancy } from "./slots.mjs";
 import { handState } from "./hand-state.mjs";
-import { availableGrips, forcedGrip, hasHeld, isShield, rawStoredHeld, storedHeld, mainGrip, rulesFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, hasHeld, isShield, isWeaponLike, rawStoredHeld, storedHeld, mainGrip, rulesFor } from "./hands.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
@@ -23,9 +24,10 @@ const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 const open = new Set();
 
 const live = (actor) => normalize(capture(actor));
+/** In a hand now. Read from occupancy, not capture, which leaves out provider stand-ins (§20.1). */
 const isHeldNow = (actor, item) => {
-  const cap = capture(actor);
-  return [cap.slots.mainHand, cap.slots.offHand].some((s) => s.item?.id === item.id);
+  const occ = occupancy(actor);
+  return [occ.mainHand[0], occ.offHand[0]].some((held) => held?.id === item.id);
 };
 
 /** Items a profile would unequip, for the prompt text. */
@@ -69,7 +71,7 @@ export async function setGrip(item, grip, { gates = true, quiet = true } = {}) {
     ui.notifications.warn(t("PF1EP.Warn.GripNotAllowed", { item: item.name }));
     return null;
   }
-  if (item.type === "weapon" && item.system.equipped === true && isHeldNow(actor, item)) {
+  if (isWeaponLike(item) && item.system.equipped === true && isHeldNow(actor, item)) {
     const profile = live(actor);
     const result = setGripIn(actor, profile, item, grip);
     if (!result.ok) {
@@ -89,7 +91,7 @@ export async function setGrip(item, grip, { gates = true, quiet = true } = {}) {
  */
 export async function setWielded(item, wield, { gates = true, quiet = true } = {}) {
   const actor = item?.actor;
-  if (!actor || item.type !== "weapon") return null;
+  if (!actor || !isWeaponLike(item)) return null;
   const profile = live(actor);
   if (wield) {
     const held = storedHeld(item);
