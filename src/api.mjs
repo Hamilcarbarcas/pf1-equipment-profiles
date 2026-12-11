@@ -12,6 +12,7 @@ import { availableGrips, grips, isWeaponLike, registerRule, unregisterRule, usag
 import { registerHeld, unregisterHeld } from "./held-providers.mjs";
 import { handState } from "./hand-state.mjs";
 import { resolveConflicts, setGrip, setWielded } from "./hand-actions.mjs";
+import { endChildrenOf, endKind, isDoubleEnd, isModeChild, mainEndOf, parentOf, partnerOf } from "./double.mjs";
 
 /** Document, UUID, id or name; nothing → selected token's actor, then the assigned character. */
 export function resolveActor(actor) {
@@ -106,5 +107,18 @@ export const api = {
     registerHeld,
     unregisterHeld,
     isWeaponLike,
+  },
+
+  /** Double and multi-function weapons (§21). */
+  double: {
+    endKind,
+    /** The weapon an end or mode child is part of, or null for anything else. */
+    parentOf: (item) => (endKind(item) ? parentOf(item) : null),
+    /** Every end and mode child of a weapon. */
+    endChildrenOf,
+    partnerOf,
+    mainEndOf,
+    isDoubleEnd,
+    isModeChild,
   },
 };

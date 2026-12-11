@@ -27,6 +27,8 @@ named loadouts you can swap to in one click.
   - [Matching items](#matching-items)
 - [Unequipped weapons](#unequipped-weapons)
 - [Grips](#grips)
+- [Double weapons](#double-weapons)
+  - [Weapons with another form](#weapons-with-another-form)
 - [Hand rules](#hand-rules)
   - [Animated shields](#animated-shields)
   - [Grip bonus](#grip-bonus)
@@ -201,6 +203,41 @@ Weapons** setting.
   Held). Tick the grips the item can be wielded with. Left at the default, it follows the type
   and Hands. The Held choices on the item, on its actions, and in the attack dialog only offer the
   ticked grips.
+- **Grip Proficiency,** under Grips on an exotic or martial weapon, is for weapons that are easier to
+  use one way. A bastard sword set to **2H: Martial** needs only martial proficiency while held in two
+  hands. It follows how the weapon is held, not a Held picked for one attack in the attack dialog.
+
+## Double weapons
+
+A double weapon is two linked items: the weapon itself, which is its main end, and its other end.
+Each has its own attack, enhancement, and material, so a spell or ability can target one end. With
+PF1 Enhanced Links, the other end is listed under the weapon.
+
+- **Fight with both ends:** set either end to **1H**, and the other goes in your off hand. Both
+  attack under the two-weapon fighting rules.
+- **Use one end two-handed:** set that end to **2H**. The other end is unequipped.
+- **In the equipment window,** the chain switches between the two, and the button under it swaps
+  which end is primary. A few weapons, like the kusarigama, have a fixed primary end.
+- **The two ends share** being identified, carried, and broken, their size, and their hit points.
+  Change one and both change.
+- **Moving the weapon** to another character or into a container brings the other end along, with
+  its enchantments. If you drag only one end, you're asked whether to move the **Whole Weapon** or
+  **Only This Part**.
+- **Looking one up:** the compendium browser hides the other ends, since the weapon brings its own.
+  Tick **Show weapon ends** to list them.
+
+To make your own, create the other end as a weapon with no weight or price, and set
+`flags.pf1-equipment-profiles.end` on it to `"off"`. Keep it in a compendium and add it to the
+weapon's supplements.
+
+### Weapons with another form
+
+Some weapons can be used as a different weapon: a halfling sling staff is also a club. The other form
+is a linked item too, listed under the weapon with its own attack and proficiency. It's equipped
+whenever the weapon is and never takes a hand, so there's nothing to switch: attack with whichever
+you want.
+
+To make your own, do the same as for a double weapon, but set the flag to `"mode"`.
 
 ## Hand rules
 
@@ -302,6 +339,10 @@ the equip. Each change lists the item, slot, `op` (`equip`, `unequip`, or `regri
 `false` to cancel. `pf1EquipmentProfiles.apply(actor, profile, result)` runs after the write.
 `pf1EquipmentProfiles.handsChanged(actor, before, after)` runs when any held item's grip
 changes; `before` and `after` map item IDs to grips (`before` is `null` the first time).
+
+**Double weapons** are under `api.double`: `endKind(item)` (`"off"`, `"mode"`, or `null`),
+`partnerOf(item)` (the other end), `mainEndOf(item)`, `parentOf(item)`, `endChildrenOf(item)`,
+`isDoubleEnd(item)`, and `isModeChild(item)`.
 
 **Hands** are under `api.hands`:
 

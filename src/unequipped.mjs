@@ -14,6 +14,7 @@ import { invalidHeld, isWeaponLike } from "./hands.mjs";
 import { providerFor } from "./held-providers.mjs";
 import { confirmInvalidUse, confirmOtherHand } from "./hand-actions.mjs";
 import { otherHandBlock } from "./grip-bonus.mjs";
+import { isModeChild, parentOf } from "./double.mjs";
 
 const TARGET = "pf1.documents.item.ItemPF.prototype.use";
 
@@ -28,6 +29,8 @@ export const unequippedEnabled = () => enabled;
 
 /** A weapon (or claimed item, §20) on an actor that is not equipped. */
 export function isUnequippedWeapon(item) {
+  // A multi-function weapon's other form is in hand while its parent is (§21.5).
+  if (isModeChild(item)) return parentOf(item).system?.equipped !== true;
   return isWeaponLike(item) && !!item.actor && item.system?.equipped !== true;
 }
 

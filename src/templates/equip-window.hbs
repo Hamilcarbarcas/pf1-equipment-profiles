@@ -48,10 +48,15 @@
       <div class="pep-hands">
         {{#with main}}{{> pepSlot}}{{/with}}
         {{#if link}}
+        <div class="pep-links">
         <a class="pep-link{{#if link.twoHanded}} on{{/if}}{{#if link.fixed}} fixed{{/if}}"
            {{#unless link.fixed}}data-action="toggleHeld"{{/unless}} data-tooltip="{{link.tooltip}}">
           <i class="fa-solid {{#if link.twoHanded}}fa-link{{else}}fa-link-slash{{/if}}" inert></i>
         </a>
+        {{#if link.swap}}
+        <a class="pep-swap" data-action="swapEnds" data-tooltip="PF1EP.Window.SwapEnds"><i class="fa-solid fa-right-left" inert></i></a>
+        {{/if}}
+        </div>
         {{else}}
         <span class="pep-link placeholder"></span>
         {{/if}}

@@ -336,6 +336,29 @@
   cursor: pointer;
 }
 
+/* The chain, and under it the swap for a double weapon with both ends in hand (§21.3). */
+.pep-equip-window .pep-links {
+  flex: 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.pep-equip-window .pep-links > .pep-link {
+  flex: 0 0 auto;
+}
+
+.pep-equip-window .pep-swap {
+  font-size: 0.9em;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.pep-equip-window .pep-swap:hover {
+  opacity: 1;
+}
+
 .pep-equip-window .pep-link.on {
   opacity: 1;
   color: var(--color-warm-1, #ff6400);
@@ -695,6 +718,19 @@
 
 .tab.combat li.item.pep-unequipped > .item-name h4 {
   text-decoration: line-through;
+}
+
+/* -------------------------------------------- */
+/*  Weapon ends on the Inventory tab (§21.6)    */
+/* -------------------------------------------- */
+
+.pf1.sheet.actor .tab.inventory li.item.pep-end-row > :is(.item-value, .item-weight, .item-identified, .item-carried, .item-equipped) > *,
+.pf1.sheet.actor .tab.inventory li.item.pep-end-row > .item-controls > a:not(.item-edit, .item-delete) {
+  visibility: hidden;
+}
+
+.pf1.sheet.actor .tab.inventory li.item.pep-end-row > .item-name > .quantity {
+  display: none;
 }
 
 /* -------------------------------------------- */

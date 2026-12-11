@@ -16,6 +16,14 @@ import { registerGripChips } from "./sheet/grip-chip.mjs";
 import { registerShieldAC } from "./shield-ac.mjs";
 import { listenForRollBonuses } from "./grip-bonus.mjs";
 import { registerHeldPrep } from "./held-prep.mjs";
+import { registerDoubleWatch } from "./double-watch.mjs";
+import { registerEndFollow } from "./end-follow.mjs";
+import { registerEndCopies } from "./end-copies.mjs";
+import { registerEndDrop } from "./end-drop.mjs";
+import { registerEndRows } from "./sheet/end-rows.mjs";
+import { registerEndFilter } from "./browser-ends.mjs";
+import { registerPilesFilter } from "./piles-filter.mjs";
+import { registerGripProficiency } from "./grip-proficiency.mjs";
 
 // roll-bonuses fires its ready hook during init, so listen before any init hook runs.
 listenForRollBonuses();
@@ -45,5 +53,13 @@ Hooks.once("init", () => {
   registerGripChips();
   registerShieldAC();
   registerHeldPrep();
+  registerDoubleWatch();
+  registerEndFollow();
+  registerEndCopies();
+  registerEndDrop();
+  registerEndRows();
+  registerEndFilter();
+  registerPilesFilter();
+  registerGripProficiency();
   game.modules.get(MODULE_ID).api = api;
 });

@@ -13,6 +13,7 @@ import { resolveRef } from "./match.mjs";
 import { BARS, HANDS, RINGS, SHIELD, SLOTS, fits, fitsBar } from "./slots.mjs";
 import { availableGrips, canOffHand, defaultGrip, isShield, isWeaponLike, liveGrip, mainGrip } from "./hands.mjs";
 import { itemRef } from "./store.mjs";
+import { fixedPrimary, pairsOn1h, partnerOf } from "./double.mjs";
 
 export const IGNORE = () => ({ state: "ignore", item: null, held: null });
 export const EMPTY = () => ({ state: "empty", item: null, held: null });
@@ -68,10 +69,17 @@ function pinOtherRing(profile, key) {
   if (profile.slots[otherKey].state === "ignore") profile.slots[otherKey] = EMPTY();
 }
 
+/**
+ * The main hand's weapon may let go of the off hand by regripping to 1h. Not a double weapon that
+ * pairs on 1h (§21.3): its 1h grip fills the off hand with its other end.
+ */
+const canFreeOff = (item, live) =>
+  !!item && mainGrip(item, gripOpts(live)).options.includes("1h") && !pairsOn1h(item);
+
 /** Free the off hand of a mirrored 2h grip: regrip to 1h, or clear a weapon that can't. */
 function freeMirroredOff(actor, profile, live) {
   const mainItem = resolve(actor, profile.slots.mainHand.item);
-  if (mainItem && mainGrip(mainItem, gripOpts(live)).options.includes("1h")) profile.slots.mainHand.held = "1h";
+  if (canFreeOff(mainItem, live)) profile.slots.mainHand.held = "1h";
   else profile.slots.mainHand = live ? EMPTY() : IGNORE();
 }
 
@@ -83,7 +91,7 @@ function freeMirroredOff(actor, profile, live) {
 function claimOffFromMirror(actor, profile, live) {
   if (!mirrored(actor, profile)) return true;
   const mainItem = resolve(actor, profile.slots.mainHand.item);
-  if (mainItem && mainGrip(mainItem, gripOpts(live)).options.includes("1h")) profile.slots.mainHand.held = "1h";
+  if (canFreeOff(mainItem, live)) profile.slots.mainHand.held = "1h";
   else if (live) profile.slots.mainHand = IGNORE();
   else return false;
   return true;
@@ -100,6 +108,41 @@ function placedShieldGrip(actor, profile, item, live) {
   const mainItem = resolve(actor, profile.slots.mainHand.item);
   const locked = !mainItem || !mainGrip(mainItem, { profile: true }).options.includes("1h");
   return locked && availableGrips(item, { profile: true }).includes("none") ? "none" : base;
+}
+
+/**
+ * The other end of a double weapon follows an end in a hand (§21.3): an end in the main hand at 1h
+ * (when that pairs) puts the other end in the off hand; an end in the off hand puts the other end
+ * in the main hand at 1h; an end at 2h lets the other end go. Writes the slots directly, so it
+ * never re-enters `place`.
+ */
+export function pairIn(actor, profile, item) {
+  const other = partnerOf(item);
+  if (!other) return;
+  const { mainHand: main, offHand: off } = profile.slots;
+  if (main.state === "item" && sameItem(main.item, item)) {
+    if (main.held === "2h") {
+      if (sameItem(off.item, other)) profile.slots.offHand = IGNORE();
+      return;
+    }
+    if (main.held !== "1h" || !pairsOn1h(item) || isOff("offHand", disabledSet(actor))) return;
+    release(profile, other);
+    if (shieldUsesHand(actor, profile)) profile.slots[SHIELD] = IGNORE();
+    profile.slots.offHand = { state: "item", item: itemRef(other), held: "oh" };
+  } else if (off.state === "item" && sameItem(off.item, item)) {
+    if (isOff("mainHand", disabledSet(actor))) return;
+    release(profile, other);
+    profile.slots.mainHand = { state: "item", item: itemRef(other), held: "1h" };
+  }
+}
+
+/** Clearing either hand of a paired double weapon clears the other end too (§21.3). */
+function unpairOnClear(actor, profile, item, value) {
+  const other = item && partnerOf(item);
+  if (!other) return;
+  for (const key of HANDS) {
+    if (sameItem(profile.slots[key].item, other)) profile.slots[key] = value();
+  }
 }
 
 /**
@@ -131,7 +174,10 @@ export function place(actor, profile, key, item, { live = false } = {}) {
 
   let held = null;
   if (key === "offHand") {
-    if (!claimOffFromMirror(actor, profile, live)) return { ok: false, warn: "PF1EP.Warn.OffHandLocked" };
+    // Beside its own other end at 2h, `pairIn` regrips that end to 1h instead (§21.3).
+    const partner = partnerOf(item);
+    const besidePartner = !!partner && sameItem(profile.slots.mainHand.item, partner);
+    if (!besidePartner && !claimOffFromMirror(actor, profile, live)) return { ok: false, warn: "PF1EP.Warn.OffHandLocked" };
     if (shieldUsesHand(actor, profile) && !sameItem(profile.slots[SHIELD].item, item)) profile.slots[SHIELD] = IGNORE();
     held = "oh";
   } else if (key === SHIELD) {
@@ -147,6 +193,7 @@ export function place(actor, profile, key, item, { live = false } = {}) {
   profile.slots[key] = { state: "item", item: itemRef(item), held };
 
   if (key === "mainHand" && held === "2h") freeOffForTwoHanded(actor, profile);
+  if (HANDS.includes(key)) pairIn(actor, profile, item);
   if (live && RINGS.includes(key)) pinOtherRing(profile, key);
   return { ok: true };
 }
@@ -158,7 +205,9 @@ export function clearSlot(actor, profile, key, { live = false } = {}) {
     return true;
   }
   if (!SLOTS.includes(key)) return false;
+  const was = HANDS.includes(key) && profile.slots[key].state === "item" ? resolve(actor, profile.slots[key].item) : null;
   profile.slots[key] = live ? EMPTY() : IGNORE();
+  unpairOnClear(actor, profile, was, live ? EMPTY : IGNORE);
   if (live && RINGS.includes(key)) pinOtherRing(profile, key);
   return true;
 }
@@ -170,7 +219,9 @@ export function markEmpty(actor, profile, key) {
     return true;
   }
   if (!SLOTS.includes(key)) return false;
+  const was = HANDS.includes(key) && profile.slots[key].state === "item" ? resolve(actor, profile.slots[key].item) : null;
   profile.slots[key] = EMPTY();
+  unpairOnClear(actor, profile, was, EMPTY);
   return true;
 }
 
@@ -185,6 +236,25 @@ export function toggleHeld(actor, profile, { live = false } = {}) {
   const at = grip.options.indexOf(main.held);
   main.held = grip.options[(at + 1) % grip.options.length];
   if (main.held === "2h") freeOffForTwoHanded(actor, profile);
+  pairIn(actor, profile, item);
+  return true;
+}
+
+/** Both ends of a double weapon are in hand and either may be primary (§21.3). */
+export function canSwapEnds(actor, profile) {
+  const { mainHand: main, offHand: off } = profile.slots;
+  if (main.state !== "item" || off.state !== "item") return false;
+  const item = resolve(actor, main.item);
+  const other = item && partnerOf(item);
+  return !!other && sameItem(off.item, other) && !fixedPrimary(item);
+}
+
+/** Trade which end of a double weapon is primary. */
+export function swapEnds(actor, profile) {
+  if (!canSwapEnds(actor, profile)) return false;
+  const { mainHand: main, offHand: off } = profile.slots;
+  profile.slots.mainHand = { state: "item", item: off.item, held: "1h" };
+  profile.slots.offHand = { state: "item", item: main.item, held: "oh" };
   return true;
 }
 
@@ -202,6 +272,7 @@ export function setGripIn(actor, profile, item, grip) {
   if (main.held !== grip) {
     main.held = grip;
     if (grip === "2h") freeOffForTwoHanded(actor, profile);
+    pairIn(actor, profile, item);
   }
   return result;
 }

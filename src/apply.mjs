@@ -76,7 +76,8 @@ export async function applyProfile(actor, profile, { gates = true, source = "api
     }
 
     const updates = toUpdates(actor, changes);
-    if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
+    // Marked so the double-weapon follow-up (§21.3) skips writes the planner already paired.
+    if (updates.length) await actor.updateEmbeddedDocuments("Item", updates, { [MODULE_ID]: { source } });
 
     const result = { applied: updates.length > 0, changes, skipped: plan.skipped, missing: plan.missing, stale };
     Hooks.callAll("pf1EquipmentProfiles.apply", actor, profile, result);

@@ -11,6 +11,9 @@
 
 import { MODULE_ID } from "./const.mjs";
 import { availableGrips, hasHeld, liveGrip, rawStoredHeld, storedHeld } from "./hands.mjs";
+import { isModeChild, parentOf } from "./double.mjs";
+import { refreshEndHp } from "./end-follow.mjs";
+import { wrapMethod } from "./wrap.mjs";
 
 const TARGET = "pf1.documents.actor.ActorPF.prototype.prepareData";
 
@@ -32,7 +35,8 @@ function setHeld(holder, want, raw) {
 }
 
 function refreshItem(item) {
-  const effective = liveGrip(item);
+  // A multi-function weapon's other form takes its parent's grip (§21.5).
+  const effective = (isModeChild(item) && liveGrip(parentOf(item))) || liveGrip(item);
   if (!effective) return;
   const raw = rawStoredHeld(item);
   setHeld(item.system, effective !== storedHeld(item) ? effective : raw, raw);
@@ -61,20 +65,13 @@ function prepareData(wrapped, ...args) {
   const result = wrapped(...args);
   try {
     refreshHeld(this);
+    refreshEndHp(this);
   } catch (err) {
-    console.error(`${MODULE_ID} | prepared Held pass on "${this?.name}" failed:`, err);
+    console.error(`${MODULE_ID} | prepared data pass on "${this?.name}" failed:`, err);
   }
   return result;
 }
 
 export function registerHeldPrep() {
-  if (game.modules.get("lib-wrapper")?.active) {
-    libWrapper.register(MODULE_ID, TARGET, prepareData, "WRAPPER");
-    return;
-  }
-  const proto = pf1.documents.actor.ActorPF.prototype;
-  const original = proto.prepareData;
-  proto.prepareData = function (...args) {
-    return prepareData.call(this, (...a) => original.apply(this, a), ...args);
-  };
+  wrapMethod(TARGET, prepareData);
 }

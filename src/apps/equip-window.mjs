@@ -33,7 +33,8 @@ import { handState } from "../hand-state.mjs";
 import { resolveConflicts } from "../hand-actions.mjs";
 import { deleteProfile, findProfile, listProfiles, normalize, refLabel, writeProfile } from "../store.mjs";
 import { getSelected, setSelected } from "../selection.mjs";
-import { clearSlot, markEmpty, mirrored, place, toggleHeld } from "../edit.mjs";
+import { canSwapEnds, clearSlot, markEmpty, mirrored, place, swapEnds, toggleHeld } from "../edit.mjs";
+import { pairsOn1h } from "../double.mjs";
 import { blockingToggle, disabledSet, isOff, toggleLabel } from "../actor-slots.mjs";
 import { slotStyle } from "../settings.mjs";
 import { applyStyleVars, glyphHtml } from "../style.mjs";
@@ -60,6 +61,7 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       selectSlot: onSelectSlot,
       assignItem: onAssignItem,
       toggleHeld: onToggleHeld,
+      swapEnds: onSwapEnds,
       resolveHands: onResolveHands,
       toggleOther: onToggleOther,
       removeOther: onRemoveOther,
@@ -237,10 +239,11 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       // Live, a main-hand grip waiting on a rule locks the chain and says why (§17.8).
       const waiting = this.live ? grips(mainItem).find((g) => MAIN_GRIPS.includes(g.grip) && g.rule && !g.met) : null;
       let tooltip;
-      if (!grip.fixed) tooltip = t(twoHanded ? "PF1EP.Window.Grip2h" : "PF1EP.Window.Grip1h");
+      if (!grip.fixed && pairsOn1h(mainItem)) tooltip = t(twoHanded ? "PF1EP.Window.GripOneEnd" : "PF1EP.Window.GripBothEnds");
+      else if (!grip.fixed) tooltip = t(twoHanded ? "PF1EP.Window.Grip2h" : "PF1EP.Window.Grip1h");
       else if (waiting) tooltip = t("PF1EP.Window.GripNeeds", { needs: waiting.label ? t(waiting.label) : String(waiting.requires) });
       else tooltip = t(twoHanded ? "PF1EP.Window.GripFixed2h" : "PF1EP.Window.GripFixed1h");
-      link = { twoHanded, fixed: grip.fixed, tooltip };
+      link = { twoHanded, fixed: grip.fixed, tooltip, swap: canSwapEnds(this.actor, draft) };
     }
 
     const entries = draft.other.map((entry, index) => {
@@ -337,7 +340,7 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       { key: "other", label: "PF1.Other", items: [] },
     ];
     const at = Object.fromEntries(groups.map((g) => [g.key, g]));
-    const items = [...this.actor.items].filter(isEquippable).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+    const items = [...this.actor.items].filter((i) => isEquippable(i)).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
     for (const item of items) {
       const slots = SLOTS.filter((k) => fits(item, k, { profile: !this.live }) && !isOff(k, disabled));
       // A shield also lists under the off hand, where it lands when dropped there (§17.8).
@@ -544,6 +547,11 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     if (toggleHeld(this.actor, profile, { live: this.live })) await this.#finish(profile);
   }
 
+  async swapEnds() {
+    const profile = this.#view();
+    if (swapEnds(this.actor, profile)) await this.#finish(profile);
+  }
+
   async removeOther(index) {
     const profile = this.#view();
     const entry = profile.other[index];
@@ -626,6 +634,11 @@ function onAssignItem(event, target) {
 function onToggleHeld(event) {
   if (isRightClick(event)) return;
   this.toggleHeld();
+}
+
+function onSwapEnds(event) {
+  if (isRightClick(event)) return;
+  this.swapEnds();
 }
 
 function onResolveHands(event) {

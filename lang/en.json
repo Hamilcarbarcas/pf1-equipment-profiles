@@ -60,6 +60,9 @@
       "TwoHanded": "{item} (two-handed)",
       "Grip1h": "One-handed: click to wield two-handed",
       "Grip2h": "Two-handed: click to wield one-handed",
+      "GripOneEnd": "One end, two-handed: click to fight with both ends",
+      "GripBothEnds": "Both ends: click to use this end two-handed",
+      "SwapEnds": "Swap which end is primary",
       "GripFixed1h": "One-handed weapon",
       "GripFixed2h": "Two-handed weapon",
       "Other": "Other Equipped",
@@ -147,11 +150,28 @@
       "ChipActions": "Set by the action instead: {actions}",
       "ToggleEquip": "Equip in this grip's hand(s)",
       "ToggleUnequip": "Unequip",
-      "ForcedNow": "{grip} now ({source})"
+      "ForcedNow": "{grip} now ({source})",
+      "ProfLabel": "Grip Proficiency",
+      "ProfHint": "Held this way, the weapon also counts as this category for proficiency.",
+      "ProfNone": "As type"
+    },
+    "Ends": {
+      "Drop": {
+        "Title": "Part of a Weapon",
+        "Body": "{end} is part of {weapon}.",
+        "Whole": "Whole Weapon",
+        "OnlyEnd": "Only This Part"
+      }
+    },
+    "Browser": {
+      "Ends": "Weapon ends",
+      "ShowEnds": "Show weapon ends"
     },
     "Hands": {
       "Req": {
-        "Animated": "Animated Shield"
+        "Animated": "Animated Shield",
+        "OtherHand": "the other hand free for the other end",
+        "FixedPrimary": "this end only goes in the off hand"
       },
       "Nothing": "nothing",
       "FreeFirst": "Free the hand first and nothing is unequipped.",

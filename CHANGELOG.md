@@ -6,6 +6,27 @@ matching each release tag.
 ## [Unreleased]
 
 ### Added
+- **Double weapons:** a double weapon's off end is its own weapon item, linked to the main end, so
+  spells and effects can target one end. The two ends move together: setting one end one-handed
+  puts the other end in the off hand, putting an end in the off hand brings the other end into the
+  main hand one-handed, going two-handed or putting either end away frees both. Either end can be
+  primary unless the weapon is marked fixed-primary. A double weapon whose main end is one-handed
+  (the taiaha) can still be held alone as a one-handed weapon. Also applies to the PF1 inventory
+  equip toggle and the Held select. `api.double` gives `partnerOf`, `mainEndOf`, `parentOf`,
+  `endChildrenOf`, `endKind`, `isDoubleEnd`, `isModeChild`.
+- **Swap ends:** with both ends of a double weapon in hand, a button under the equipment window's
+  chain swaps which end is primary.
+- **Both ends are one object:** identified, carried, broken, size, and hit points are shared,
+  whichever end you change them on. Copying, trading, or packing the weapon keeps the other end's
+  enchantments. Dragging one end into a container or onto another character asks whether to move
+  the whole weapon. With Item Piles, an end can't be dropped, traded, or sold alone (a filter is added to
+  its Item Filters once per world).
+- **Weapon ends hidden in the Items browser:** items tagged `Weapon End` are left out of the
+  compendium browser until **Show weapon ends** is ticked, or the tag is chosen in the Tags filter.
+- **Grip Proficiency** on exotic and martial weapons: a grip in which the weapon also counts as a
+  simpler category, such as a bastard sword, martial in two hands.
+- **Multi-function weapons:** a weapon's other form (a sling staff's club) can be a linked child
+  weapon. It's equipped with its weapon, takes the weapon's grip, and never takes a hand.
 - **Other modules' items can be held like weapons** (held-item providers, `api.hands.registerHeld`):
   they take a hand, have a grip, show the grip chip and equip toggle on the Combat tab, get the
   unequipped prompt, and show in the equipment window's hand slots. A provider can keep its items out

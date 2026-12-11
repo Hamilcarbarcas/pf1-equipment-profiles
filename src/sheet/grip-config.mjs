@@ -10,7 +10,8 @@
  */
 
 import { CSS, MODULE_ID } from "../const.mjs";
-import { GRIPS, availableGrips, derivedGrips, gripConfig, grips, hasHeld, rawStoredHeld, storedHeld } from "../hands.mjs";
+import { GRIP_PROFICIENCY } from "../grip-proficiency.mjs";
+import { GRIPS, MAIN_GRIPS, availableGrips, derivedGrips, gripConfig, grips, hasHeld, rawStoredHeld, storedHeld } from "../hands.mjs";
 
 const t = (key) => game.i18n.localize(key);
 const rootOf = (html) => (html instanceof HTMLElement ? html : html?.[0]);
@@ -55,6 +56,43 @@ function injectGrips(sheet, html, options) {
   });
 }
 
+/** The simpler categories a weapon's grips can also count as, by its own category. */
+const SIMPLER = { exotic: ["simple", "martial"], martial: ["simple"] };
+
+/** Exotic and martial weapons: the category each grip also counts as (§21.15). */
+function injectGripProficiency(sheet, html, options) {
+  const item = sheet.document;
+  const simpler = SIMPLER[item.system.subType];
+  if (item.type !== "weapon" || !simpler || !options?.editable) return;
+  const root = rootOf(html);
+  const anchor = root?.querySelector(`.${CSS}grips`);
+  if (!anchor || root.querySelector(`.${CSS}grip-prof`)) return;
+
+  const current = item.flags?.[MODULE_ID]?.[GRIP_PROFICIENCY] ?? {};
+  const choices = simpler.map((key) => [key, t(pf1.config.weaponTypes[key]?._label ?? key)]);
+  const select = (grip) =>
+    `<label>${t(`PF1EP.Grip.${grip}`)}</label>
+     <select data-grip="${grip}">
+       <option value="">${t("PF1EP.Grips.ProfNone")}</option>
+       ${choices.map(([key, label]) => `<option value="${key}"${current[grip] === key ? " selected" : ""}>${label}</option>`).join("")}
+     </select>`;
+  const row = document.createElement("div");
+  row.className = `form-group ${CSS}grip-prof`;
+  row.innerHTML = `
+    <label data-tooltip="PF1EP.Grips.ProfHint">${t("PF1EP.Grips.ProfLabel")}</label>
+    <div class="form-fields">${MAIN_GRIPS.map(select).join("")}</div>`;
+  anchor.after(row);
+
+  row.addEventListener("change", async (event) => {
+    const el = event.target.closest("select[data-grip]");
+    if (!el) return;
+    event.stopPropagation();
+    const path = `flags.${MODULE_ID}.${GRIP_PROFICIENCY}`;
+    if (el.value) await item.update({ [`${path}.${el.dataset.grip}`]: el.value });
+    else await item.update({ [`${path}.-=${el.dataset.grip}`]: null });
+  });
+}
+
 /** Drop Held options the item can't take; the stored value stays so nothing changes silently. */
 function limitHeld(select, allowed) {
   if (!select) return;
@@ -87,6 +125,7 @@ export function registerGripConfig() {
       const item = sheet.document;
       if (!hasHeld(item)) return;
       injectGrips(sheet, html, options);
+      injectGripProficiency(sheet, html, options);
       const select = rootOf(html)?.querySelector('select[name="system.held"]');
       showStored(select, item);
       limitHeld(select, availableGrips(item, { profile: true }));

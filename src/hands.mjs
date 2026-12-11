@@ -7,6 +7,8 @@
 
 import { MODULE_ID } from "./const.mjs";
 import { isClaimed, providerGrips } from "./held-providers.mjs";
+import { disabledSet, isOff } from "./actor-slots.mjs";
+import { fixedPrimary, isDoubleEnd, isModeChild, isOffEnd } from "./double.mjs";
 
 /** Configurable grips (§17.3), in chip order. */
 export const GRIPS = ["1h", "2h", "oh"];
@@ -267,9 +269,9 @@ export function liveGrip(item) {
   return main.options.length ? main.held : (availableGrips(item)[0] ?? held);
 }
 
-/** Hands an equipped weapon or shield uses now, or null. */
+/** Hands an equipped weapon or shield uses now, or null. A mode child's hands are its weapon's (§21.5). */
 export function usage(item) {
-  if (item?.system?.equipped !== true) return null;
+  if (item?.system?.equipped !== true || isModeChild(item)) return null;
   if (!isWeaponLike(item) && !isShield(item)) return null;
   const grip = liveGrip(item);
   return { grip, hands: handsOf(grip), side: sideOf(grip) };
@@ -282,10 +284,34 @@ export function usage(item) {
 /** PF1 boolean flags the built-in rules read (§17.10). The lance moved to the Grip bonus (§19.7). */
 export const FLAGS = Object.freeze({ animatedShield: "animatedShield" });
 
+/** A hand the actor hasn't disabled (§3.7), as a rule requirement. */
+const handOpen = (key) => (actor) => !isOff(key, disabledSet(actor));
+
+/**
+ * Double weapons (§21.3): either end may go 1H with the other end in the off hand, or off-hand
+ * beside the other end at 1H. A fixed-primary pair keeps its off end in the off hand.
+ */
+function doubleWeaponAdd(item) {
+  const fixed = fixedPrimary(item);
+  const main = { grip: "1h", requires: handOpen("offHand"), label: "PF1EP.Hands.Req.OtherHand", icon: "fa-hand" };
+  const off = { grip: "oh", requires: handOpen("mainHand"), label: "PF1EP.Hands.Req.OtherHand", icon: "fa-hand" };
+  if (isOffEnd(item)) return fixed ? [] : [main, off];
+  return fixed ? [main] : [main, off];
+}
+
 export function registerBuiltinRules() {
   registerRule("animatedShield", {
     applies: (item) => isShield(item),
     force: { grip: "none", requires: FLAGS.animatedShield, label: "PF1EP.Hands.Req.Animated", icon: "fa-wand-sparkles" },
     lapse: "regrab",
+  });
+  registerRule("doubleWeapon", {
+    applies: (item) => isDoubleEnd(item),
+    add: doubleWeaponAdd,
+    force: (item) =>
+      isOffEnd(item) && fixedPrimary(item)
+        ? { grip: "oh", requires: () => true, label: "PF1EP.Hands.Req.FixedPrimary", icon: "fa-lock" }
+        : null,
+    lapse: "warn",
   });
 }

@@ -9,6 +9,7 @@ export const KEYS = Object.freeze({
   announce: "announce",
   slotStyle: "slotStyle",
   unequippedWeapons: "unequippedWeapons",
+  pilesFilter: "pilesFilterAdded",
 });
 
 export const DEFAULT_STYLE = Object.freeze({ color: "#b3a37f", hue: 0, tint: true, images: {} });
@@ -41,6 +42,9 @@ export function registerSettings() {
       }
     },
   });
+
+  // §21.7: set once the Item Piles filter has been added.
+  game.settings.register(MODULE_ID, KEYS.pilesFilter, { scope: "world", config: false, type: Boolean, default: false });
 
   // §6.5: placeholder icon look, edited through its own menu.
   game.settings.register(MODULE_ID, KEYS.slotStyle, {

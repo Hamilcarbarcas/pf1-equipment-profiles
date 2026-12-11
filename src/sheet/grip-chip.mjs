@@ -12,6 +12,7 @@ import { CSS, MODULE_ID } from "../const.mjs";
 import { GRIPS, availableGrips, gripMatters, invalidHeld, isWeaponLike, liveGrip, storedHeld } from "../hands.mjs";
 import { setGrip, setWielded } from "../hand-actions.mjs";
 import { providerFor } from "../held-providers.mjs";
+import { isModeChild } from "../double.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 
@@ -76,7 +77,7 @@ export function registerGripChips() {
       for (const row of root?.querySelectorAll(".tab.combat li.item[data-item-id]") ?? []) {
         const item = actor.items.get(row.dataset.itemId);
         const name = row.querySelector(".item-name");
-        if (!gripMatters(item) || !name || name.querySelector(`.${CSS}hand-controls`)) continue;
+        if (!gripMatters(item) || isModeChild(item) || !name || name.querySelector(`.${CSS}hand-controls`)) continue;
         const group = document.createElement("span");
         group.className = `${CSS}hand-controls`;
         group.append(chip(item), equipToggle(item));

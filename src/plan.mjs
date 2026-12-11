@@ -6,6 +6,7 @@ import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { findInContainer, resolveRef } from "./match.mjs";
 import { RINGS, SHIELD, SLOTS, fits, kindOf, occupancy } from "./slots.mjs";
 import { availableGrips, forcedGrip, isWeaponLike, liveGrip, rawStoredHeld, mainGrip, requirementFor } from "./hands.mjs";
+import { pairsOn1h } from "./double.mjs";
 
 const sameName = (item, ref) => item.type === ref.type && item._source.name === ref.name;
 
@@ -176,7 +177,8 @@ export function buildPlan(actor, profile) {
   if (!mainTarget && slots.mainHand.state === "ignore" && (offTarget || usesHand(shieldTarget))) {
     for (const item of occ.mainHand) {
       if (targets.has(item.id) || liveGrip(item) !== "2h") continue;
-      if (mainGrip(item).options.includes("1h")) {
+      // A double weapon's 1h grip would fill the off hand with its other end (§21.3).
+      if (mainGrip(item).options.includes("1h") && !pairsOn1h(item)) {
         targets.set(item.id, { item, slot: "mainHand", to: { equipped: true, held: "1h" }, grip: "1h" });
       } else unequip.set(item.id, { item, slot: "mainHand" });
     }

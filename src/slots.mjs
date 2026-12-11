@@ -3,6 +3,7 @@
  */
 
 import { MODULE_ID } from "./const.mjs";
+import { isModeChild } from "./double.mjs";
 import { canOffHand, isShield, isWeaponLike, liveGrip } from "./hands.mjs";
 import { isClaimed } from "./held-providers.mjs";
 
@@ -67,8 +68,12 @@ export function slotLabel(key) {
   }
 }
 
-/** Item types the inventory tab offers an equip toggle for. */
+/**
+ * Item types the inventory tab offers an equip toggle for. A multi-function weapon's other form is
+ * in hand with its weapon and never takes a slot (§21.5).
+ */
 export function isEquippable(item) {
+  if (isModeChild(item)) return false;
   if (isClaimed(item)) return true;
   if (!item?.isPhysical) return false;
   switch (item.type) {
