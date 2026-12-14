@@ -9,7 +9,7 @@ named loadouts you can swap to in one click.
 - Foundry VTT v13
 - PF1e system v11.10
 - Optional: [Roll Bonuses](https://github.com/dmrickey/fvtt-ckl-roll-bonuses) for the
-  [Grip bonus](#grip-bonus)
+  [Grip bonus](#grip-bonus) and the Child Items target
 
 ## Contents
 
@@ -188,8 +188,14 @@ Anyway**. Cancel or close the prompt and nothing is rolled. Equip the weapon fir
 play, and it attacks as normal.
 
 This covers weapons from the Inventory tab only. Attacks you've added on the Combat tab, like
-natural attacks, have no equipped state and aren't affected. Turn it off with the **Unequipped
-Weapons** setting.
+natural attacks, have no equipped state and aren't affected, unless an item brought them: an
+attack an item adds when it's added to the actor (the Dragon Staff's bite) works only while that
+item is equipped. Otherwise it's grayed out and asks first like a weapon, and its own bonuses are
+off. Turn it off with the **Unequipped Weapons** setting.
+
+With Roll Bonuses, the **Child Items** target aims a bonus on an item at the attacks it adds and
+nothing else: the Dragon Staff makes its own bite bigger without touching a bite the wielder
+already has.
 
 ## Grips
 

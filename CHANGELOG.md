@@ -6,6 +6,11 @@ matching each release tag.
 ## [Unreleased]
 
 ### Added
+- **Attacks an item grants** (an attack added with the item, as a supplement, like the Dragon
+  Staff's bite) are active only while that item is equipped; otherwise they're grayed out and ask
+  before attacking, like an unequipped weapon.
+- **Child Items target for Roll Bonuses:** a bonus on an item reaches only the items it adds as
+  its children, such as an attack it grants.
 - **Double weapons:** a double weapon's off end is its own weapon item, linked to the main end, so
   spells and effects can target one end. The two ends move together: setting one end one-handed
   puts the other end in the off hand, putting an end in the off hand brings the other end into the

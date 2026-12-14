@@ -19,6 +19,7 @@
     "Unequipped": {
       "Title": "Weapon Not Equipped",
       "Body": "<strong>{item}</strong> isn't equipped. Attack with it anyway?",
+      "GrantedBody": "<strong>{item}</strong> comes from <strong>{parent}</strong>, which isn't equipped. Attack with it anyway?",
       "UseAnyway": "Attack Anyway",
       "Row": "Not equipped"
     },
@@ -216,6 +217,10 @@
     },
     "ShieldBash": {
       "BuffName": "Shield Bash: AC Lost"
+    },
+    "ChildTarget": {
+      "Label": "Child Items",
+      "Tooltip": "Apply bonuses to the items this item adds as its children (an attack it grants), and nothing else."
     },
     "GripBonus": {
       "Label": "Grip (Equipment Profiles)",

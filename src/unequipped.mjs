@@ -15,6 +15,7 @@ import { providerFor } from "./held-providers.mjs";
 import { confirmInvalidUse, confirmOtherHand } from "./hand-actions.mjs";
 import { otherHandBlock } from "./grip-bonus.mjs";
 import { isModeChild, parentOf } from "./double.mjs";
+import { grantedBy, isGrantInactive } from "./granted-attacks.mjs";
 
 const TARGET = "pf1.documents.item.ItemPF.prototype.use";
 
@@ -31,6 +32,8 @@ export const unequippedEnabled = () => enabled;
 export function isUnequippedWeapon(item) {
   // A multi-function weapon's other form is in hand while its parent is (§21.5).
   if (isModeChild(item)) return parentOf(item).system?.equipped !== true;
+  // An attack an item grants goes with that item (§22).
+  if (grantedBy(item)) return isGrantInactive(item);
   return isWeaponLike(item) && !!item.actor && item.system?.equipped !== true;
 }
 
@@ -50,9 +53,14 @@ async function providerUnequipped(item, options) {
 /** Resolves true to go ahead. Closing the dialog cancels. */
 async function confirmUse(item) {
   const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+  const escape = foundry.utils.escapeHTML;
+  const parent = grantedBy(item);
+  const body = parent
+    ? t("PF1EP.Unequipped.GrantedBody", { item: escape(item.name), parent: escape(parent.name) })
+    : t("PF1EP.Unequipped.Body", { item: escape(item.name) });
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: t("PF1EP.Unequipped.Title"), icon: "fa-solid fa-hand" },
-    content: `<p>${t("PF1EP.Unequipped.Body", { item: foundry.utils.escapeHTML(item.name) })}</p>`,
+    content: `<p>${body}</p>`,
     buttons: [
       { action: "use", label: t("PF1EP.Unequipped.UseAnyway"), icon: "fa-solid fa-sword" },
       { action: "cancel", label: t("Cancel"), icon: "fa-solid fa-xmark", default: true },

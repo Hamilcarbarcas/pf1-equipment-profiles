@@ -6,6 +6,7 @@ import { registerActorSlotsSection } from "./sheet/actor-slots-section.mjs";
 import { registerSlotBlocking } from "./actor-slots.mjs";
 import { registerSettingsScroll } from "./sheet/settings-scroll.mjs";
 import { registerUnequippedGuard } from "./unequipped.mjs";
+import { listenForChildTarget, registerGrantedAttacks } from "./granted-attacks.mjs";
 import { registerUnequippedRows } from "./sheet/unequipped-rows.mjs";
 import { SlotStyleConfig } from "./apps/slot-style-config.mjs";
 import { api } from "./api.mjs";
@@ -27,6 +28,7 @@ import { registerGripProficiency } from "./grip-proficiency.mjs";
 
 // roll-bonuses fires its ready hook during init, so listen before any init hook runs.
 listenForRollBonuses();
+listenForChildTarget();
 
 Hooks.once("init", () => {
   registerSettings();
@@ -46,6 +48,7 @@ Hooks.once("init", () => {
   registerSlotBlocking();
   registerSettingsScroll();
   registerUnequippedGuard();
+  registerGrantedAttacks();
   registerUnequippedRows();
   registerBuiltinRules();
   registerHandWatch();
