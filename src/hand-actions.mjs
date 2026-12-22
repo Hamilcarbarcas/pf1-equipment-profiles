@@ -15,7 +15,7 @@ import { clearSlot, place, release, setGripIn } from "./edit.mjs";
 import { toggleLabel } from "./actor-slots.mjs";
 import { occupancy } from "./slots.mjs";
 import { handState } from "./hand-state.mjs";
-import { availableGrips, forcedGrip, hasHeld, isShield, isWeaponLike, rawStoredHeld, storedHeld, mainGrip, rulesFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, hasHeld, isShield, isWeaponLike, storedHeld, mainGrip, rulesFor } from "./hands.mjs";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
@@ -80,7 +80,7 @@ export async function setGrip(item, grip, { gates = true, quiet = true } = {}) {
     }
     return applyProfile(actor, profile, { gates, source: "grip", quiet });
   }
-  if (grip === forcedGrip(item) || rawStoredHeld(item) === grip) return { applied: false };
+  if (grip === forcedGrip(item) || storedHeld(item) === grip) return { applied: false };
   await item.update({ "system.held": grip });
   return { applied: true };
 }

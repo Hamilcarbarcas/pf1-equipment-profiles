@@ -6,8 +6,9 @@ named loadouts you can swap to in one click.
 **Manifest URL:** `https://github.com/Hamilcarbarcas/pf1-equipment-profiles/releases/latest/download/module.json`
 
 ## Requirements
-- Foundry VTT v13
-- PF1e system v11.10
+- Foundry VTT v14
+- PF1e system v12.0 or later
+- [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper)
 - Optional: [Roll Bonuses](https://github.com/dmrickey/fvtt-ckl-roll-bonuses) for the
   [Grip bonus](#grip-bonus) and the Child Items target
 
@@ -159,8 +160,8 @@ take them off.
 ### Disabled slots
 
 Some characters can't use every slot: a creature with no hands can't wear rings, gloves, or
-bracers. On the character sheet's **Settings** tab, **Disabled Equipment Slots** has a checkbox
-for each slot. **Rings** covers both ring slots, and **Armor** covers Over Armor too.
+bracers. In the character's **Settings** window (from the menu in the sheet's title bar),
+**Disabled Equipment Slots** has a checkbox for each slot. **Rings** covers both ring slots, and **Armor** covers Over Armor too.
 
 A checked slot disappears from the equipment window, and nothing that needs it can be equipped,
 from the window or the sheet. You get a warning instead. A weapon needs only one hand, so it's

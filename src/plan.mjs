@@ -5,7 +5,7 @@
 import { blockingToggle, disabledSet, isOff } from "./actor-slots.mjs";
 import { findInContainer, resolveRef } from "./match.mjs";
 import { RINGS, SHIELD, SLOTS, fits, kindOf, occupancy } from "./slots.mjs";
-import { availableGrips, forcedGrip, isWeaponLike, liveGrip, rawStoredHeld, mainGrip, requirementFor } from "./hands.mjs";
+import { availableGrips, forcedGrip, isWeaponLike, liveGrip, mainGrip, requirementFor, storedHeld } from "./hands.mjs";
 import { pairsOn1h } from "./double.mjs";
 
 const sameName = (item, ref) => item.type === ref.type && item._source.name === ref.name;
@@ -265,7 +265,7 @@ export function toUpdates(actor, changes) {
     if (!item) continue;
     const update = { _id: item.id, "system.equipped": change.to.equipped };
     const held = change.to.held;
-    if (held && held !== forcedGrip(item) && held !== rawStoredHeld(item)) update["system.held"] = held;
+    if (held && held !== forcedGrip(item) && held !== storedHeld(item)) update["system.held"] = held;
     updates.push(update);
   }
   return updates;

@@ -12,9 +12,10 @@
 
 import { MODULE_ID } from "./const.mjs";
 import { parentOf } from "./double.mjs";
+import { wrapMethod } from "./wrap.mjs";
 
 const PHYSICAL = new Set(["weapon", "equipment", "loot", "consumable", "container"]);
-const TARGET = "pf1.documents.item.ItemAttackPF.prototype.isActive";
+const TARGET = "pf1.documents.ItemPF.prototype.isActive";
 const RB_MODULE_ID = "ckl-roll-bonuses";
 const t = (key) => game.i18n.localize(key);
 
@@ -32,21 +33,14 @@ export function isGrantInactive(item) {
 }
 
 export function registerGrantedAttacks() {
-  if (game.modules.get("lib-wrapper")?.active) {
-    libWrapper.register(MODULE_ID, TARGET, function (wrapped, ...args) {
+  // The getter of every item type; isGrantInactive answers for anything but an attack at once.
+  wrapMethod(
+    TARGET,
+    function (wrapped, ...args) {
       return isGrantInactive(this) ? false : wrapped(...args);
-    }, "MIXED");
-    return;
-  }
-  // ItemAttackPF inherits the getter from ItemBasePF; define its own over it.
-  const proto = pf1.documents.item.ItemAttackPF.prototype;
-  const base = Object.getPrototypeOf(proto);
-  Object.defineProperty(proto, "isActive", {
-    configurable: true,
-    get() {
-      return isGrantInactive(this) ? false : Reflect.get(base, "isActive", this);
     },
-  });
+    "MIXED"
+  );
 }
 
 /**

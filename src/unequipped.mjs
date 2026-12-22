@@ -4,11 +4,10 @@
  * forbids (§19.5).
  *
  * PF1 rolls an unequipped weapon like an equipped one; its `canUse` getter checks `equipped`
- * but nothing calls it. This wraps `ItemPF#use`, the one entry point the sheet, hotbar, token
- * HUD, container sheet, and macros share, and asks before the use goes ahead.
+ * but nothing calls it. This wraps `Action#use`, the one entry point the sheets, hotbar, token
+ * HUD, action sheet, and macros share, and asks before the use goes ahead.
  */
 
-import { MODULE_ID } from "./const.mjs";
 import { KEYS, setting } from "./settings.mjs";
 import { invalidHeld, isWeaponLike } from "./hands.mjs";
 import { providerFor } from "./held-providers.mjs";
@@ -16,8 +15,9 @@ import { confirmInvalidUse, confirmOtherHand } from "./hand-actions.mjs";
 import { otherHandBlock } from "./grip-bonus.mjs";
 import { isModeChild, parentOf } from "./double.mjs";
 import { grantedBy, isGrantInactive } from "./granted-attacks.mjs";
+import { wrapMethod } from "./wrap.mjs";
 
-const TARGET = "pf1.documents.item.ItemPF.prototype.use";
+const TARGET = "pf1.models.components.Action.prototype.use";
 
 let enabled = true;
 
@@ -70,30 +70,31 @@ async function confirmUse(item) {
   return choice === "use";
 }
 
+/**
+ * pf1-sequential-attacks runs each attack of a sequence, and its Edit Options dialog, as another
+ * use of the same action. The use that opened the sequence has asked already.
+ */
+const isContinued = (options) => !!(options?.sequentialAttacks?.step || options?.sequentialAttacks?.edit);
+
+/** `this` is the action. */
 async function guardedUse(wrapped, ...args) {
-  if (enabled && isUnequippedWeapon(this)) {
-    const handled = await providerUnequipped(this, args[0]);
+  const item = this.item;
+  if (!item || isContinued(args[0])) return wrapped(...args);
+  const options = { ...args[0], actionId: this.id };
+  if (enabled && isUnequippedWeapon(item)) {
+    const handled = await providerUnequipped(item, options);
     if (handled === false) return undefined;
-    if (handled === null && !(await confirmUse(this))) return undefined;
-  } else if (this.actor && this.system?.equipped === true && invalidHeld(this)) {
-    if (!(await confirmInvalidUse(this))) return undefined;
+    if (handled === null && !(await confirmUse(item))) return undefined;
+  } else if (item.actor && item.system?.equipped === true && invalidHeld(item)) {
+    if (!(await confirmInvalidUse(item))) return undefined;
   }
-  const block = otherHandBlock(this, args[0] ?? {});
-  if (block && !(await confirmOtherHand(this, block))) return undefined;
+  const block = otherHandBlock(item, options);
+  if (block && !(await confirmOtherHand(item, block))) return undefined;
   return wrapped(...args);
 }
 
 export function registerUnequippedGuard() {
   setUnequippedEnabled(setting(KEYS.unequippedWeapons));
-
-  if (game.modules.get("lib-wrapper")?.active) {
-    // MIXED: a cancelled use never reaches the wrapped call.
-    libWrapper.register(MODULE_ID, TARGET, guardedUse, "MIXED");
-    return;
-  }
-  const proto = pf1.documents.item.ItemPF.prototype;
-  const original = proto.use;
-  proto.use = function (...args) {
-    return guardedUse.call(this, (...a) => original.apply(this, a), ...args);
-  };
+  // MIXED: a cancelled use never reaches the wrapped call.
+  wrapMethod(TARGET, guardedUse, "MIXED");
 }

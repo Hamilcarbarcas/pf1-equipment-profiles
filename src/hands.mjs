@@ -53,11 +53,11 @@ export const gripMatters = (item) =>
 
 const normalHeld = (held) => (held === "2h" || held === "oh" ? held : "1h");
 
-/** Raw stored `held`. Prepared `system.held` carries the effective grip instead (§19.4). */
-export const rawStoredHeld = (item) => (item?._source?.system ? item._source.system.held : item?.system?.held);
-
-/** Stored item `held`, normalized; legacy "normal" and blank read as 1h. */
-export const storedHeld = (item) => normalHeld(rawStoredHeld(item));
+/**
+ * The item's stored `held`. PF1 doesn't store 1h, its default, so nothing stored reads as that.
+ * Prepared `system.held` carries the effective grip instead (§19.4).
+ */
+export const storedHeld = (item) => normalHeld(item?._source?.system ? item._source.system.held : item?.system?.held);
 
 /* -------------------------------------------- */
 /*  Base grips                                  */
@@ -271,7 +271,7 @@ export function liveGrip(item) {
 
 /** Hands an equipped weapon or shield uses now, or null. A mode child's hands are its weapon's (§21.5). */
 export function usage(item) {
-  if (item?.system?.equipped !== true || isModeChild(item)) return null;
+  if (item?.system?.equipped !== true || item.inContainer || isModeChild(item)) return null;
   if (!isWeaponLike(item) && !isShield(item)) return null;
   const grip = liveGrip(item);
   return { grip, hands: handsOf(grip), side: sideOf(grip) };

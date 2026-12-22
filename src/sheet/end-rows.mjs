@@ -6,16 +6,18 @@
  * pf1-enhanced-links nests the row under its weapon.
  */
 
-import { CSS } from "../const.mjs";
+import { CSS, MODULE_ID } from "../const.mjs";
 import { endKind, parentOf } from "../double.mjs";
 
 export function registerEndRows() {
-  Hooks.on("renderActorSheet", (app, html) => {
-    const actor = app.actor;
-    const root = html instanceof HTMLElement ? html : html?.[0];
-    for (const row of root?.querySelectorAll(".tab.inventory li.item[data-item-id]") ?? []) {
-      const item = actor?.items?.get(row.dataset.itemId);
-      if (endKind(item) && parentOf(item)) row.classList.add(`${CSS}end-row`);
+  Hooks.on("renderActorSheetPF", (app, root) => {
+    try {
+      for (const row of root.querySelectorAll(".tab.inventory li.item[data-item-id]")) {
+        const item = app.actor?.items.get(row.dataset.itemId);
+        if (endKind(item) && parentOf(item)) row.classList.add(`${CSS}end-row`);
+      }
+    } catch (err) {
+      console.error(`${MODULE_ID} | weapon end rows failed:`, err);
     }
   });
 }

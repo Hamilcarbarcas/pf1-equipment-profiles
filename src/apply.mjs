@@ -17,9 +17,12 @@ export const isPending = (actor) => pending.has(actor.uuid);
 /** Toggle the pending state on every rendered control row and equip window for this actor (§8.2). */
 function markPending(actor, on) {
   const selector = `.${CSS}controls[data-actor-uuid="${actor.uuid}"], .${CSS}ew[data-actor-uuid="${actor.uuid}"]`;
-  for (const row of document.querySelectorAll(selector)) {
-    row.classList.toggle("pending", on);
-    for (const el of row.querySelectorAll("button, select")) el.disabled = on;
+  // Through the windows, since one may be detached into a document of its own.
+  for (const app of foundry.applications.instances.values()) {
+    for (const row of app.element?.querySelectorAll(selector) ?? []) {
+      row.classList.toggle("pending", on);
+      for (const el of row.querySelectorAll("button, select")) el.disabled = on;
+    }
   }
 }
 

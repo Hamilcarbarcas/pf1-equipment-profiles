@@ -37,9 +37,6 @@ export function registerSettings() {
       for (const app of foundry.applications.instances.values()) {
         if (app.document instanceof Actor) app.render();
       }
-      for (const app of Object.values(ui.windows)) {
-        if (app.actor) app.render();
-      }
     },
   });
 

@@ -677,7 +677,7 @@
 }
 
 /* -------------------------------------------- */
-/*  Actor Settings tab: disabled slots (§3.7)   */
+/*  Settings window: disabled slots (§3.7)      */
 /* -------------------------------------------- */
 
 .pep-actor-slots .pep-slot-toggles {
@@ -739,7 +739,7 @@
 
 /* PF1's name cell clips overflow but its children never shrink, so a long name (or anything
    another module appends) pushes the controls out of view. Let them shrink and ellipsize. */
-.tab.combat li.item > .item-name:has(> .pep-hand-controls) > :not(.pep-hand-controls, .item-image) {
+.tab.combat li.item > .item-name:has(> .pep-hand-controls) > :not(.pep-hand-controls) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

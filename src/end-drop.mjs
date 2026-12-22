@@ -12,17 +12,11 @@ import { wrapMethod } from "./wrap.mjs";
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 
-/** The dragged end's parent, or null when the drop isn't an end on an actor. */
-async function draggedEnd(data) {
-  if (data?.type !== "Item" || !data.uuid || data.containerId) return null;
-  const item = await fromUuid(data.uuid);
-  if (!(item instanceof Item) || !endKind(item)) return null;
-  const parent = parentOf(item);
-  return parent ? { item, parent } : null;
-}
+/** The weapon a dragged end belongs to, or null when the item isn't an end on an actor. */
+const weaponOf = (item) => (item instanceof Item && endKind(item) ? parentOf(item) : null);
 
-/** @returns {Promise<object|null>} the drop data to go on with, or null to stop. */
-async function redirect(data, { item, parent }) {
+/** @returns {Promise<Item|null>} the item to drop instead, or null to stop. */
+async function choose(item, parent) {
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: t("PF1EP.Ends.Drop.Title"), icon: "fa-solid fa-link" },
     classes: [`${CSS}hand-prompt`],
@@ -34,29 +28,31 @@ async function redirect(data, { item, parent }) {
     ],
     rejectClose: false,
   });
-  if (choice === "end") return data;
-  if (choice !== "whole") return null;
-  return { ...data, uuid: parent.uuid, ...("itemId" in data ? { itemId: parent.id } : {}) };
+  if (choice === "end") return item;
+  return choice === "whole" ? parent : null;
 }
 
-async function onActorDrop(wrapped, event, data) {
-  const found = await draggedEnd(data);
-  if (!found || found.item.actor === this.actor) return wrapped(event, data);
-  const next = await redirect(data, found);
-  return next ? wrapped(event, next) : undefined;
+/** The actor sheet hands over the dropped Item. */
+async function onActorDrop(wrapped, event, item, ...args) {
+  const parent = weaponOf(item);
+  if (!parent || item.actor === this.actor) return wrapped(event, item, ...args);
+  const next = await choose(item, parent);
+  return next ? wrapped(event, next, ...args) : undefined;
 }
 
-async function onContainerDrop(wrapped, event, data) {
-  const found = await draggedEnd(data);
-  if (!found) return wrapped(event, data);
-  const next = await redirect(data, found);
-  return next ? wrapped(event, next) : undefined;
+/** The container sheet hands over the drag data. `containerId` marks a drag out of a container. */
+async function onContainerDrop(wrapped, event, data, ...args) {
+  const item = data?.type === "Item" && data.uuid && !data.containerId ? await fromUuid(data.uuid) : null;
+  const parent = weaponOf(item);
+  if (!parent) return wrapped(event, data, ...args);
+  const next = await choose(item, parent);
+  return next ? wrapped(event, { ...data, uuid: next.uuid }, ...args) : undefined;
 }
 
 export function registerEndDrop() {
   for (const [target, fn] of [
-    ["pf1.applications.actor.ActorSheetPF.prototype._onDropItem", onActorDrop],
-    ["pf1.applications.item.ItemSheetPF_Container.prototype._onDropItem", onContainerDrop],
+    ["pf1.applications.actor.abstract.ActorSheetPF.prototype._onDropItem", onActorDrop],
+    ["pf1.applications.item.ContainerSheetPF.prototype._onDropItem", onContainerDrop],
   ]) {
     try {
       wrapMethod(target, fn, "MIXED");

@@ -270,12 +270,12 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const key of ["mainHand", "offHand"]) {
       const item = resolved[key];
       if (!isWeaponLike(item)) continue;
-      const actions = (item.actions ?? []).filter((a) => a.hasAttack && a.held).map((a) => a.name);
+      const actions = (item.actions ?? []).filter((a) => a.hasAttack && a._source?.held).map((a) => a.name);
       if (actions.length) warnings.push(t("PF1EP.Warn.HeldHidden", { item: item.name, actions: actions.join(", ") }));
     }
     // Equipped before the slot was disabled: left on, but flagged (§3.7).
     for (const item of this.actor.items) {
-      if (item.system.equipped !== true) continue;
+      if (item.system.equipped !== true || item.inContainer) continue;
       const key = blockingToggle(item, disabled);
       if (key) warnings.push(t("PF1EP.Warn.EquippedInDisabled", { item: item.name, slot: toggleLabel(key) }));
     }
@@ -334,9 +334,9 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #itemGroups(claimed, disabled) {
     const groups = [
-      { key: "weapons", label: "PF1.InventoryWeapons", items: [] },
+      { key: "weapons", label: "PF1.Inventory.Category.weapon", items: [] },
       { key: "armor", label: "PF1.ArmorOrShield", items: [] },
-      { key: "worn", label: "PF1.InventoryEquipment", items: [] },
+      { key: "worn", label: "PF1.Inventory.Category.equipment", items: [] },
       { key: "other", label: "PF1.Other", items: [] },
     ];
     const at = Object.fromEntries(groups.map((g) => [g.key, g]));
@@ -469,23 +469,23 @@ export class EquipWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.live) {
       return [
         {
-          name: "PF1EP.Window.Unequip",
-          icon: '<i class="fa-solid fa-hand"></i>',
-          condition: (el) => el.classList.contains("filled"),
-          callback: (el) => this.clearSlot(keyOf(el)),
+          label: "PF1EP.Window.Unequip",
+          icon: "fa-solid fa-hand",
+          visible: (el) => el.classList.contains("filled"),
+          onClick: (_event, el) => this.clearSlot(keyOf(el)),
         },
       ];
     }
     return [
       {
-        name: "PF1EP.Window.MarkEmpty",
-        icon: '<i class="fa-solid fa-ban"></i>',
-        callback: (el) => this.#markEmpty(keyOf(el)),
+        label: "PF1EP.Window.MarkEmpty",
+        icon: "fa-solid fa-ban",
+        onClick: (_event, el) => this.#markEmpty(keyOf(el)),
       },
       {
-        name: "PF1EP.Window.Ignore",
-        icon: '<i class="fa-solid fa-eraser"></i>',
-        callback: (el) => this.clearSlot(keyOf(el)),
+        label: "PF1EP.Window.Ignore",
+        icon: "fa-solid fa-eraser",
+        onClick: (_event, el) => this.clearSlot(keyOf(el)),
       },
     ];
   }

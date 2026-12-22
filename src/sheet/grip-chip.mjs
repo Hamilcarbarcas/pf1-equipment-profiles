@@ -31,7 +31,7 @@ function chip(item) {
   const tips = [t(pf1.config.weaponHoldTypes[current] ?? current)];
   if (invalid) tips.push(t("PF1EP.Grips.ChipInvalid"));
   else if (clickable) tips.push(t("PF1EP.Grips.ChipCycle"));
-  const own = (item.actions ?? []).filter((a) => a.hasAttack && a.held).map((a) => a.name);
+  const own = (item.actions ?? []).filter((a) => a.hasAttack && a._source?.held).map((a) => a.name);
   if (own.length) tips.push(t("PF1EP.Grips.ChipActions", { actions: own.join(", ") }));
   el.dataset.tooltip = tips.join("<br>");
 
@@ -69,12 +69,12 @@ function equipToggle(item) {
 }
 
 export function registerGripChips() {
-  Hooks.on("renderActorSheet", (app, html) => {
+  Hooks.on("renderActorSheetPF", (app, root) => {
     try {
       const actor = app.actor;
-      if (!actor?.isOwner || !["character", "npc"].includes(actor.type)) return;
-      const root = html instanceof HTMLElement ? html : html?.[0];
-      for (const row of root?.querySelectorAll(".tab.combat li.item[data-item-id]") ?? []) {
+      // Shown in Play mode too: changing a grip is play, not editing.
+      if (!actor?.isOwner || !app.isEditable || !["character", "npc"].includes(actor.type)) return;
+      for (const row of root.querySelectorAll(".tab.combat li.item[data-item-id]")) {
         const item = actor.items.get(row.dataset.itemId);
         const name = row.querySelector(".item-name");
         if (!gripMatters(item) || isModeChild(item) || !name || name.querySelector(`.${CSS}hand-controls`)) continue;

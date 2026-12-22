@@ -112,7 +112,6 @@ export async function writeProfile(actor, profile) {
   return clean;
 }
 
-/** The deletion operator lives here only, so a v14 change is a one-line fix (§5). */
 export async function deleteProfile(actor, id) {
-  await actor.update({ [`flags.${MODULE_ID}.profiles.-=${id}`]: null });
+  await actor.update({ [`flags.${MODULE_ID}.profiles.${id}`]: _del });
 }

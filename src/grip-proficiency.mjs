@@ -37,5 +37,5 @@ function hasWeaponProficiency(wrapped, item, ...args) {
 }
 
 export function registerGripProficiency() {
-  wrapMethod("pf1.documents.actor.ActorPF.prototype.hasWeaponProficiency", hasWeaponProficiency);
+  wrapMethod("pf1.documents.ActorPF.prototype.hasWeaponProficiency", hasWeaponProficiency);
 }

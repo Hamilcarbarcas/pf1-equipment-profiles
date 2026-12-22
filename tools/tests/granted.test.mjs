@@ -9,18 +9,27 @@ globalThis.foundry = { utils: { escapeHTML: (s) => s } };
 globalThis.game = { i18n: { localize: (k) => k, format: (k) => k }, user: { isGM: true, id: "u1" } };
 globalThis.ui = { notifications: { warn() {}, info() {} } };
 globalThis.Hooks = { on() {}, callAll() {}, call: () => true };
-game.modules = { get: () => null };                                   // no libWrapper: the fallback getter
+game.modules = { get: () => null };
 
-class ItemBasePF {
+/** libWrapper over a getter on the class the target names. */
+globalThis.libWrapper = {
+  register(_module, target, fn) {
+    const path = target.split(".");
+    const key = path.pop();
+    const proto = path.reduce((o, k) => o[k], globalThis);
+    const { get } = Object.getOwnPropertyDescriptor(proto, key);
+    Object.defineProperty(proto, key, { configurable: true, get() { return fn.call(this, () => get.call(this)); } });
+  },
+};
+
+class ItemPF {
   get isActive() {
     return this.type === "attack" ? true : this.system.equipped === true;
   }
 }
-class ItemAttackPF extends ItemBasePF {}
-class ItemWeaponPF extends ItemBasePF {}
 globalThis.pf1 = {
-  config: { equipmentSlots: { wondrous: {}, armor: {}, clothing: {} }, unequippableLoot: [] },
-  documents: { item: { ItemAttackPF, ItemPF: ItemBasePF } },
+  config: { equipmentSlots: { wondrous: {}, armor: {}, clothing: {} }, unequippableLoot: new Set() },
+  documents: { ItemPF },
 };
 
 const src = (p) => import(new URL(`../../src/${p}`, import.meta.url));
@@ -34,19 +43,19 @@ class Items extends Array {
   }
 }
 const actor = { items: new Items() };
-function make(Cls, data) {
-  const item = Object.assign(new Cls(), { actor, links: {}, system: { links: { children: [] } }, ...data });
+function make(data) {
+  const item = Object.assign(new ItemPF(), { actor, links: {}, system: { links: { children: [] } }, ...data });
   actor.items.push(item);
   return item;
 }
 
-const staff = make(ItemBasePF, { id: "staff", type: "equipment", system: { equipped: false, links: { children: [{ uuid: ".Item.bite" }] } } });
-const bite = make(ItemAttackPF, { id: "bite", type: "attack", subType: "natural" });
-const claw = make(ItemAttackPF, { id: "claw", type: "attack", subType: "natural" });
-const sword = make(ItemWeaponPF, { id: "sword", type: "weapon", system: { equipped: false, links: { children: [{ uuid: ".Item.cut" }] } } });
-const cut = make(ItemAttackPF, { id: "cut", type: "attack", subType: "weapon" });
-const feat = make(ItemBasePF, { id: "feat", type: "feat", system: { links: { children: [{ uuid: ".Item.gore" }] } } });
-const gore = make(ItemAttackPF, { id: "gore", type: "attack", subType: "natural" });
+const staff = make({ id: "staff", type: "equipment", system: { equipped: false, links: { children: [{ uuid: ".Item.bite" }] } } });
+const bite = make({ id: "bite", type: "attack", subType: "natural" });
+const claw = make({ id: "claw", type: "attack", subType: "natural" });
+const sword = make({ id: "sword", type: "weapon", system: { equipped: false, links: { children: [{ uuid: ".Item.cut" }] } } });
+const cut = make({ id: "cut", type: "attack", subType: "weapon" });
+const feat = make({ id: "feat", type: "feat", system: { links: { children: [{ uuid: ".Item.gore" }] } } });
+const gore = make({ id: "gore", type: "attack", subType: "natural" });
 
 let n = 0;
 const check = (name, fn) => {

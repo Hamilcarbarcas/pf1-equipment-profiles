@@ -12,7 +12,7 @@ globalThis.foundry = {
 };
 globalThis.game = { i18n: { localize: (k) => k, format: (k) => k }, user: { isGM: true } };
 globalThis.ui = { notifications: { warn() {}, info() {} } };
-globalThis.pf1 = { config: { equipmentSlots: { wondrous: {}, armor: {}, clothing: {} }, unequippableLoot: [] } };
+globalThis.pf1 = { config: { equipmentSlots: { wondrous: {}, armor: {}, clothing: {} }, unequippableLoot: new Set(), abilityDamageHeldMultipliers: { oh: 0.5, "1h": 1, "2h": 1.5 } } };
 const wrappers = {};
 const hookFns = {};
 globalThis.libWrapper = { register: (_m, target, fn) => (wrappers[target] = fn) };
@@ -250,7 +250,7 @@ check("D6 lapse conflict: a hand-using shield beside a 2h weapon", () => {
 /* E. Grip bonus (§19): the mounted lance and Choke Up, through a stubbed roll-bonuses join */
 
 const { setGripBonusBackend, registerGripRuleForTests, otherHandBlock } = await src("grip-bonus.mjs");
-const { refreshHeld } = await src("held-prep.mjs");
+const { correctUseHeld, refreshHeld } = await src("held-prep.mjs");
 const GRIP_KEY = "bonus_pf1ep-grip";
 setGripBonusBackend(
   { key: GRIP_KEY },
@@ -303,7 +303,7 @@ check("E2 mounted live: lance in, toggled 1h, shield added, applied", () => {
   assert.equal(p.slots.shield.item.id, "heavy");
   apply(a, buildPlan(a, p));
   assert.ok(eq(a, "lance") && eq(a, "heavy"));
-  assert.equal(a.items.get("lance").system.held, "1h");
+  assert.equal(hands.storedHeld(a.items.get("lance")), "1h");
 });
 
 check("E3 unmounted live: the lance's grip is locked", () => {
@@ -376,13 +376,13 @@ check("E10 prepared Held: forced on, action Held overridden, both restored when 
   refreshHeld(a);
   assert.equal(glaive.system.held, "1h");
   assert.equal(glaive._source.system.held, "2h");
-  assert.deepEqual(glaive.actions.map((x) => x.held), ["1h", null]);
+  assert.deepEqual(glaive.actions.map((x) => x.held), ["1h", "1h"]);
   refreshHeld(a);
   assert.equal(glaive.system.held, "1h");
   dropSources(a);
   refreshHeld(a);
   assert.equal(glaive.system.held, "2h");
-  assert.deepEqual(glaive.actions.map((x) => x.held), ["2h", null]);
+  assert.deepEqual(glaive.actions.map((x) => x.held), ["2h", "2h"]);
 });
 
 check("E11 prepared Held: a stray stored 1h on a greatsword reads 2h; a valid one is left alone", () => {
@@ -392,6 +392,46 @@ check("E11 prepared Held: a stray stored 1h on a greatsword reads 2h; a valid on
   refreshHeld(a);
   assert.equal(gs.system.held, "2h");
   assert.equal(ls.system.held, "");
+});
+
+check("E13 an attack starts from the prepared Held when its action's stored one can't be used", () => {
+  const a = withSources(makeActor([w("glaive", { equipped: true })]), CHOKE);
+  const glaive = stored(a.items.get("glaive"), "2h", ["2h"]);
+  refreshHeld(a);
+  const use = (useOptions = {}) => ({ item: glaive, action: glaive.actions[0], shared: { useOptions, config: { held: useOptions.held ?? "2h" } } });
+  const plain = use();
+  correctUseHeld(plain);
+  assert.equal(plain.shared.config.held, "1h");
+  const chosen = use({ held: "2h" });
+  correctUseHeld(chosen);
+  assert.equal(chosen.shared.config.held, "2h");
+});
+
+check("E14 the damage preview gets the grip's Str multiplier; an action's own is kept", () => {
+  const a = makeActor([w("greatsword", { equipped: true }), w("dagger", { equipped: true })]);
+  a.changeFlags = new Set();
+  const gs = stored(a.items.get("greatsword"), "2h", [null, null]);
+  for (const action of gs.actions) Object.assign(action, { hasAttack: true, ability: { damageMult: 1 } });
+  gs.actions[1]._source.ability = { damageMult: 1 };
+  const off = stored(a.items.get("dagger"), "oh", [null]);
+  Object.assign(off.actions[0], { hasAttack: true, ability: { damageMult: 1 } });
+  refreshHeld(a);
+  assert.deepEqual(gs.actions.map((x) => x.ability.damageMult), [1.5, 1]);
+  assert.equal(off.actions[0].ability.damageMult, 0.5);
+  a.changeFlags.add("doubleSlice");
+  refreshHeld(a);
+  assert.equal(off.actions[0].ability.damageMult, 1);
+});
+
+check("E15 a weapon in a container isn't in hand, matched, or put on", () => {
+  const a = makeActor([w("longsword", { equipped: true }), w("dagger")]);
+  const ls = a.items.get("longsword");
+  Object.assign(ls, { inContainer: true, container: { name: "Pack" } });
+  assert.equal(hands.usage(ls), null);
+  assert.equal(capture(a).slots.mainHand.state, "ignore");
+  const plan = buildPlan(a, profile({ mainHand: slot(a, "longsword", "1h") }));
+  assert.deepEqual(ops(plan), []);
+  assert.equal(plan.missing[0]?.container.name, "Pack");
 });
 
 check("E12 Choke Up: shield bash and off-hand weapons warn; the glaive itself and Mounted don't", () => {
@@ -514,11 +554,11 @@ check("I2 a grip config edit leaves a stored Held outside it: an invalidGrip con
 /* J. Buckler penalty (§17.9) */
 
 registerShieldAC();
-const alter = wrappers["pf1.actionUse.ActionUse.prototype.alterRollData"];
+const applyConfig = wrappers["pf1.components.ActionUse.prototype.applyConfig"];
 function attack(actor, id, held) {
   const item = actor.items.get(id);
   const use = { item, actor, action: { hasAttack: true }, shared: { rollData: { action: { held } }, attackBonus: [] } };
-  alter.call(use, () => undefined);
+  applyConfig.call(use, () => undefined);
   return use.shared.attackBonus;
 }
 

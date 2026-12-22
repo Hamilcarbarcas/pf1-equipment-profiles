@@ -33,7 +33,7 @@ const DELAY = 50;
 const lastUsage = new Map();
 const pending = new Map();
 
-const ownFlags = (item) => Object.keys(item?.system?.flags?.boolean ?? {});
+const ownFlags = (item) => [...(item?.system?.flags?.boolean ?? [])];
 
 function usageMap(actor) {
   const map = {};

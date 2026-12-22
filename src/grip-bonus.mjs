@@ -128,7 +128,7 @@ export function otherHandBlock(item, options = {}) {
   if (!actor || !BonusClass || !actor.itemFlags?.boolean?.[BonusClass.key]?.sources?.length) return null;
   if (!otherHandUse(item, options)) return null;
   for (const weapon of actor.items) {
-    if (weapon === item || !isWeaponLike(weapon) || weapon.system?.equipped !== true) continue;
+    if (weapon === item || !isWeaponLike(weapon) || weapon.system?.equipped !== true || weapon.inContainer) continue;
     const g = grips(weapon).find((e) => e.forced && e.met && e.rule === GRIP_RULE);
     if (g && sourceConfig(g.source).noOtherHand) return { source: g.source, weapon };
   }
@@ -190,8 +190,10 @@ function registerBonus(api) {
      * @param {{grip?: string, mode?: string, noOtherHand?: boolean}} [config]
      */
     static async configure(item, { grip = "1h", mode = "force", noOtherHand = false } = {}) {
+      // The flags are a Set, so an update writes the whole list.
+      const flags = new Set(item.system.flags?.boolean ?? []).add(this.key);
       await item.update({
-        system: { flags: { boolean: { [this.key]: true } } },
+        "system.flags.boolean": [...flags],
         flags: {
           [RB_MODULE_ID]: {
             [`${this.key}-grip`]: grip,

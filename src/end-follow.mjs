@@ -16,12 +16,15 @@ export const FOLLOWED = ["identified", "carried", "broken", "size"];
 const followedBy = (child) => (endKind(child) === "mode" ? [...FOLLOWED, "equipped"] : FOLLOWED);
 
 const isFollow = (options) => options?.[MODULE_ID]?.follow === true;
-const stored = (item) => item._source?.system ?? item.system ?? {};
 
-/** The parent's fields `child` follows, as a `system` update. Unset ones are left out. */
+/** PF1 leaves a field out of the stored data while it has its default. */
+const DEFAULTS = { identified: true, carried: true, equipped: true, broken: false, size: "med" };
+const stored = (item) => item._source?.system ?? item.system ?? {};
+const storedField = (item, key) => stored(item)[key] ?? DEFAULTS[key];
+
+/** The parent's fields `child` follows, as a `system` update. */
 export function followedState(parent, child) {
-  const from = stored(parent);
-  return Object.fromEntries(followedBy(child).filter((key) => from[key] !== undefined).map((key) => [key, from[key]]));
+  return Object.fromEntries(followedBy(child).map((key) => [key, storedField(parent, key)]));
 }
 
 /**
@@ -31,16 +34,15 @@ export function followedState(parent, child) {
 export function divertToParent(parent, change, child) {
   const sys = change?.system;
   if (!sys) return null;
-  const have = stored(parent);
   const update = {};
   for (const key of followedBy(child)) {
     if (!(key in sys)) continue;
-    if (sys[key] !== have[key]) update[`system.${key}`] = sys[key];
+    if ((sys[key] ?? DEFAULTS[key]) !== storedField(parent, key)) update[`system.${key}`] = sys[key];
     delete sys[key];
   }
   // PF1 has already turned an hp edit into an offset from the (shared) maximum.
   if (sys.hp && "offset" in sys.hp) {
-    if ((sys.hp.offset || 0) !== (have.hp?.offset || 0)) update["system.hp.offset"] = sys.hp.offset;
+    if ((sys.hp.offset || 0) !== (stored(parent).hp?.offset || 0)) update["system.hp.offset"] = sys.hp.offset;
     delete sys.hp.offset;
   }
   return Object.keys(update).length ? update : null;
@@ -49,11 +51,13 @@ export function divertToParent(parent, change, child) {
 /** Child updates that bring the children in line with `parent` after `change`. */
 export function followUpdates(parent, change) {
   if (!change?.system) return [];
-  const have = stored(parent);
   const updates = [];
   for (const child of endChildrenOf(parent)) {
     const system = {};
-    for (const key of followedBy(child)) if (key in change.system && stored(child)[key] !== have[key]) system[key] = have[key];
+    for (const key of followedBy(child)) {
+      const value = storedField(parent, key);
+      if (key in change.system && storedField(child, key) !== value) system[key] = value;
+    }
     if (Object.keys(system).length) updates.push({ _id: child.id, system });
   }
   return updates;

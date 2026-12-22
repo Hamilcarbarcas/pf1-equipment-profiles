@@ -5,6 +5,19 @@ matching each release tag.
 
 ## [Unreleased]
 
+### Changed
+- **Requires Foundry v14 and PF1 v12.** Use an earlier release on Foundry v13.
+- **libWrapper is required.** It was recommended before.
+- **Disabled Equipment Slots** moved from the character sheet's Settings tab, which PF1 v12 removed,
+  to its settings window.
+- The Inventory tab row, the grip chip, and the equip toggle work in the sheet's Play mode.
+- The damage shown on the Combat tab uses the Strength multiplier for the weapon's grip. PF1 v12
+  shows ×1 for every grip.
+
+### Fixed
+- Items inside a container are never matched, equipped, or counted as held. PF1 v12 lists them with
+  the actor's other items.
+
 ### Added
 - **Attacks an item grants** (an attack added with the item, as a supplement, like the Dragon
   Staff's bite) are active only while that item is equipped; otherwise they're grayed out and ask

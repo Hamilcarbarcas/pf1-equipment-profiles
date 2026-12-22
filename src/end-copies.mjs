@@ -64,28 +64,42 @@ function offEndHand(parent) {
   return { equipped: paired, held: paired && held === "oh" ? "1h" : "oh" };
 }
 
-/** What a new child takes from its parent, for `updateSource`. */
-export function inherited(parent, sourceId, child) {
-  let carried = {};
+/** The data the parent carries for this end, or null. */
+export function carriedData(parent, sourceId) {
   const raw = parent.flags?.[MODULE_ID]?.[PAYLOAD]?.[sourceId];
-  if (typeof raw === "string") {
-    try {
-      carried = JSON.parse(raw) ?? {};
-    } catch (err) {
-      console.error(`${MODULE_ID} | ${parent.name}: unreadable data for its other end`, err);
-    }
+  if (typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw) ?? null;
+  } catch (err) {
+    console.error(`${MODULE_ID} | ${parent.name}: unreadable data for its other end`, err);
+    return null;
   }
+}
+
+/**
+ * What a new child takes from its parent. Carried data is the whole end: a field it lacks is at
+ * PF1's default, and its actions and changes are the only ones, so the hook below replaces the
+ * compendium's with it rather than merging.
+ */
+export function inherited(parent, sourceId, child) {
+  const carried = carriedData(parent, sourceId) ?? {};
   // PF1 adds up quantities when two of the same weapon arrive together; each gets its own end.
   const hand = endKind(child) === "off" ? offEndHand(parent) : {};
   return { ...carried, system: { ...(carried.system ?? {}), ...followedState(parent, child), ...hand, quantity: 1 } };
 }
+
+/** The stored fields carried data leaves out. */
+const ownFields = (item) => Object.fromEntries(Object.entries(item._source.system).filter(([key]) => NOT_CARRIED.has(key)));
 
 export function registerEndCopies() {
   Hooks.on("preCreateItem", (item) => {
     if (!endKind(item) || !(item.parent instanceof Actor)) return;
     const sourceId = sourceIdOf(item);
     const [parent] = missingEnd(item.parent, sourceId);
-    if (parent) item.updateSource(inherited(parent, sourceId, item));
+    if (!parent) return;
+    const data = inherited(parent, sourceId, item);
+    if (carriedData(parent, sourceId)) data.system = _replace({ ...ownFields(item), ...data.system });
+    item.updateSource(data);
   });
 
   Hooks.on("updateItem", (item, change, options, userId) => {

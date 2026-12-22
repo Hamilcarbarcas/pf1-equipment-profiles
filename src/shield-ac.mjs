@@ -10,8 +10,9 @@
 
 import { MODULE_ID } from "./const.mjs";
 import { handsFreeNow, hasHeld, isBuckler, isShield } from "./hands.mjs";
+import { wrapMethod } from "./wrap.mjs";
 
-const TARGET = "pf1.actionUse.ActionUse.prototype.alterRollData";
+const TARGET = "pf1.components.ActionUse.prototype.applyConfig";
 // Kept from when bucklers were the only cause, so buffs already on actors still end.
 const FLAG = "bucklerArm";
 const EXEMPT_GROUPS = ["bows", "crossbows"];
@@ -24,21 +25,16 @@ const marked = new WeakMap();
 
 const t = (key) => game.i18n.localize(key);
 
-function groupsOf(item) {
-  const groups = item.system.weaponGroups;
-  if (groups?.total instanceof Set) return groups.total;
-  return new Set(Array.isArray(groups) ? groups : (groups?.value ?? []));
-}
-
 /** RAW: "You can use a bow or crossbow without penalty while carrying it." */
-const exempt = (item) => EXEMPT_GROUPS.some((g) => groupsOf(item).has(g));
+const exempt = (item) => EXEMPT_GROUPS.some((g) => item.system.weaponGroups?.total?.has(g));
 
-const wornBuckler = (actor) => actor?.items.find((i) => isBuckler(i) && i.system.equipped === true && !handsFreeNow(i)) ?? null;
+const wornBuckler = (actor) =>
+  actor?.items.find((i) => isBuckler(i) && i.system.equipped === true && !i.inContainer && !handsFreeNow(i)) ?? null;
 
-/** A shield's AC as PF1 adds it, base plus enhancement, halved when broken (`base-character.mjs`). */
+/** A shield's AC as PF1 adds it, base plus enhancement, halved when broken (`base-character-model.mjs`). */
 function shieldAC(shield) {
   const total = (Number(shield.system.armor?.value) || 0) + (Number(shield.system.armor?.enh) || 0);
-  return shield.isBroken ? Math.floor(total / 2) : total;
+  return shield.system.isBroken ? Math.floor(total / 2) : total;
 }
 
 /**
@@ -67,17 +63,13 @@ function addPenalty(actionUse) {
   marked.set(actionUse, buckler.id);
 }
 
-function alterRollData(wrapped, ...args) {
+function applyConfig(wrapped, ...args) {
   const result = wrapped(...args);
-  const after = () => {
-    try {
-      addPenalty(this);
-    } catch (err) {
-      console.error(`${MODULE_ID} | buckler penalty failed`, err);
-    }
-  };
-  if (result instanceof Promise) return result.then((value) => (after(), value));
-  after();
+  try {
+    addPenalty(this);
+  } catch (err) {
+    console.error(`${MODULE_ID} | buckler penalty failed`, err);
+  }
   return result;
 }
 
@@ -99,11 +91,11 @@ async function loseAC(actor, shield, cause) {
   const name = t(BUFF_NAMES[cause]);
   const existing = armBuffs(actor)[0];
   if (existing) {
-    const _id = existing._source.system.changes?.[0]?._id ?? foundry.utils.randomID();
+    const id = Object.keys(existing._source.system.changes ?? {})[0] ?? foundry.utils.randomID(8);
     await existing.update({
       name,
       [`flags.${MODULE_ID}.${FLAG}`]: stamp,
-      "system.changes": [{ ...change, _id }],
+      [`system.changes.${id}`]: change,
       "system.active": true,
     });
     return;
@@ -113,10 +105,23 @@ async function loseAC(actor, shield, cause) {
       type: "buff",
       name,
       img: shield.img,
-      system: { subType: "temp", active: true, changes: [change] },
+      system: { subType: "temp", active: true, changes: { [foundry.utils.randomID(8)]: change } },
       flags: { [MODULE_ID]: { [FLAG]: stamp } },
     },
   ]);
+}
+
+/** Actor uuid → its last write, so two quick attacks can't each make the buff. */
+const writes = new Map();
+
+function queueLoss(actor, shield, cause) {
+  const next = (writes.get(actor.uuid) ?? Promise.resolve())
+    .then(() => loseAC(actor, shield, cause))
+    .catch((err) => console.error(`${MODULE_ID} | ${cause} AC loss failed`, err))
+    .finally(() => {
+      if (writes.get(actor.uuid) === next) writes.delete(actor.uuid);
+    });
+  writes.set(actor.uuid, next);
 }
 
 /** At the actor's turn: the buff ends if it was made before this turn started. */
@@ -141,21 +146,15 @@ async function onCombatEnd(combat) {
 }
 
 export function registerShieldAC() {
-  if (game.modules.get("lib-wrapper")?.active) libWrapper.register(MODULE_ID, TARGET, alterRollData, "WRAPPER");
-  else {
-    const proto = pf1.actionUse.ActionUse.prototype;
-    const original = proto.alterRollData;
-    proto.alterRollData = function (...args) {
-      return alterRollData.call(this, (...a) => original.apply(this, a), ...args);
-    };
-  }
+  wrapMethod(TARGET, applyConfig);
 
-  Hooks.on("pf1PostActionUse", (actionUse) => {
+  // Fires for each attack of a pf1-sequential-attacks sequence; the AC is lost from the first.
+  Hooks.on("pf1.action.finished", (actionUse) => {
     const id = marked.get(actionUse);
     const buckler = id && actionUse.actor?.items.get(id);
-    if (buckler) loseAC(actionUse.actor, buckler, "buckler").catch((err) => console.error(`${MODULE_ID} | buckler AC loss failed`, err));
+    if (buckler) queueLoss(actionUse.actor, buckler, "buckler");
     const bashed = buckler ? null : bashedShield(actionUse);
-    if (bashed) loseAC(actionUse.actor, bashed, "bash").catch((err) => console.error(`${MODULE_ID} | shield bash AC loss failed`, err));
+    if (bashed) queueLoss(actionUse.actor, bashed, "bash");
   });
   Hooks.on("updateCombat", (combat, changed) => {
     onTurn(combat, changed).catch((err) => console.error(`${MODULE_ID} | buckler turn check failed`, err));

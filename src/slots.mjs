@@ -70,10 +70,10 @@ export function slotLabel(key) {
 
 /**
  * Item types the inventory tab offers an equip toggle for. A multi-function weapon's other form is
- * in hand with its weapon and never takes a slot (§21.5).
+ * in hand with its weapon and never takes a slot (§21.5); an item in a container isn't worn.
  */
 export function isEquippable(item) {
-  if (isModeChild(item)) return false;
+  if (item?.inContainer || isModeChild(item)) return false;
   if (isClaimed(item)) return true;
   if (!item?.isPhysical) return false;
   switch (item.type) {
@@ -82,7 +82,7 @@ export function isEquippable(item) {
     case "container":
       return true;
     case "loot":
-      return !pf1.config.unequippableLoot.includes(item.subType);
+      return !pf1.config.unequippableLoot.has(item.subType);
     default:
       return false;
   }

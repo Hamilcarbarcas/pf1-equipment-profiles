@@ -9,6 +9,7 @@ import { CSS, MODULE_ID } from "../const.mjs";
 import { isArmor, isLayer } from "../slots.mjs";
 import { makeCollapsible, setBadge } from "../common/sheet/collapse.mjs";
 import { bindFields } from "../common/sheet/field-bind.mjs";
+import { registerSheetSection } from "../common/sheet/inject.mjs";
 
 const MARKER = `${CSS}sheet`;
 const t = (key) => game.i18n.localize(key);
@@ -28,18 +29,8 @@ function markup() {
 </div>`;
 }
 
-function inject(sheet, html, options) {
+function activate(sheet, section) {
   const item = sheet.document;
-  if (!isArmor(item) || !options?.editable) return;
-  const root = html instanceof HTMLElement ? html : html?.[0];
-  const tab = root?.querySelector('.tab[data-tab="advanced"]');
-  if (!tab || tab.querySelector(`.${MARKER}`)) return;
-
-  const holder = document.createElement("div");
-  holder.innerHTML = markup();
-  const section = holder.firstElementChild;
-  tab.append(section);
-
   const badge = () => setBadge(section, isLayer(item) ? t("PF1EP.Sheet.LayerBadge") : "");
 
   bindFields(section, {
@@ -60,11 +51,12 @@ function inject(sheet, html, options) {
 }
 
 export function registerLayerSection() {
-  Hooks.on("renderItemSheetPF", (sheet, html, options) => {
-    try {
-      inject(sheet, html, options);
-    } catch (err) {
-      console.error(`${MODULE_ID} | layer section failed:`, err);
-    }
+  registerSheetSection({
+    id: `${MODULE_ID}.layer`,
+    host: "item",
+    part: "advanced",
+    when: (sheet) => isArmor(sheet.document) && sheet.isEditable,
+    render: markup,
+    activate,
   });
 }

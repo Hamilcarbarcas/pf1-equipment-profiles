@@ -40,10 +40,10 @@ const out = [];
 {
   const { file, doc } = load(MOUNTED);
   doc.system.flags ??= {};
-  doc.system.flags.boolean ??= {};
-  if (doc.system.flags.boolean.mounted === true) out.push("Mounted: already has `mounted`");
+  doc.system.flags.boolean ??= [];
+  if (doc.system.flags.boolean.includes("mounted")) out.push("Mounted: already has `mounted`");
   else {
-    doc.system.flags.boolean.mounted = true;
+    doc.system.flags.boolean.push("mounted");
     out.push("Mounted: + boolean flag `mounted`");
     if (write) fs.writeFileSync(file, yaml.dump(doc, DUMP));
   }
@@ -60,14 +60,14 @@ const out = [];
       _key: `!items!${ANIMATED_ID}`,
       _stats: {
         compendiumSource: null,
-        coreVersion: "13.351",
+        coreVersion: "14.371",
         createdTime: now,
         duplicateSource: null,
         exportSource: null,
         lastModifiedBy: null,
         modifiedTime: now,
         systemId: "pf1",
-        systemVersion: "11.11",
+        systemVersion: "12.1",
       },
       effects: [],
       flags: { "astora-mod": { buffToggle: { autoDelete: true } } },
@@ -77,11 +77,8 @@ const out = [];
       ownership: { default: 0 },
       sort: 0,
       system: {
-        actions: [],
         active: false,
         attackNotes: [],
-        changeFlags: {},
-        changes: [],
         conditions: [],
         contextNotes: [],
         description: {
@@ -91,7 +88,7 @@ const out = [];
         },
         duration: { end: "turnStart", units: "round", value: "4" },
         effectNotes: [],
-        flags: { boolean: { animatedShield: true }, dictionary: {} },
+        flags: { boolean: ["animatedShield"] },
         hideFromToken: false,
         level: 0,
         links: { children: [] },

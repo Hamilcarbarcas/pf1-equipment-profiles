@@ -19,11 +19,19 @@ export function registerEndFilter() {
   const { CheckboxFilter, common } = browser.filters;
 
   class WeaponEndFilter extends CheckboxFilter {
+    static id = "pf1ep-weapon-ends";
     static label = "PF1EP.Browser.Ends";
     static type = "weapon";
     static indexField = "system.tags";
-    static MIN_SEARCH_CHOICES = false;
-    static booleanOperator = false;
+
+    /** One box: no search field, no AND / OR switch. */
+    get hasSearch() {
+      return false;
+    }
+
+    get hasControls() {
+      return false;
+    }
 
     prepareChoices() {
       this.choices = new foundry.utils.Collection([[SHOW, { key: SHOW, label: game.i18n.localize("PF1EP.Browser.ShowEnds") }]]);

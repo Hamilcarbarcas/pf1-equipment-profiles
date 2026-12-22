@@ -1,5 +1,7 @@
 /**
  * Name-based item matching. DESIGN.md §4.
+ *
+ * PF1 lists what containers hold among the actor's items; those are never matched, only reported.
  */
 
 const sameName = (item, ref) => item.type === ref.type && item._source.name === ref.name;
@@ -20,7 +22,7 @@ const sameName = (item, ref) => item.type === ref.type && item._source.name === 
  */
 export function resolveRef(actor, ref, { claimed, inSlot = () => false, replaceable = () => false }) {
   if (!ref?.name) return null;
-  const candidates = actor.items.filter((i) => sameName(i, ref) && !claimed.has(i.id));
+  const candidates = actor.items.filter((i) => !i.inContainer && sameName(i, ref) && !claimed.has(i.id));
 
   if (candidates.length) {
     const tiers = [inSlot, (i) => i.system.equipped !== true, replaceable, () => true];
@@ -32,22 +34,11 @@ export function resolveRef(actor, ref, { claimed, inSlot = () => false, replacea
 
   // Renamed since saving: the stored id still points at it (§4.2).
   const byId = actor.items.get(ref.id);
-  if (byId && byId.type === ref.type && !claimed.has(byId.id)) return byId;
+  if (byId && !byId.inContainer && byId.type === ref.type && !claimed.has(byId.id)) return byId;
   return null;
 }
 
-/** Container holding an item matching the reference, searched depth-first. */
+/** The container holding an item matching the reference, or null. */
 export function findInContainer(actor, ref) {
-  const search = (items) => {
-    for (const item of items) {
-      if (item.type !== "container") continue;
-      for (const inner of item.items ?? []) {
-        if (sameName(inner, ref)) return item;
-      }
-      const deeper = search(item.items ?? []);
-      if (deeper) return deeper;
-    }
-    return null;
-  };
-  return search(actor.items);
+  return actor.items.find((i) => i.inContainer && i.container && sameName(i, ref))?.container ?? null;
 }

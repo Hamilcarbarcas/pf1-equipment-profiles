@@ -9,7 +9,7 @@
 import { MODULE_ID } from "./const.mjs";
 import { isClothing, isShield, regionOf, slotLabel } from "./slots.mjs";
 
-/** Toggle keys, in settings-tab order. Over Armor follows Armor; both rings share one. */
+/** Toggle keys, in settings order. Over Armor follows Armor; both rings share one. */
 export const TOGGLES = [
   "head", "headband", "eyes", "neck", "shoulders", "chest", "body", "armor",
   "belt", "wrists", "hands", "rings", "feet", "mainHand", "offHand", "clothing",
