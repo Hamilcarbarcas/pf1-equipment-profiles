@@ -126,7 +126,7 @@ export const isArmor = (item) => item?.type === "equipment" && item.subType === 
 
 /** Default for the "wearable with other armor" toggle: on for PF1's coat and kilt base types. */
 export function layerDefault(item) {
-  const base = item?.system?.baseTypes ?? [];
+  const base = [...(item?.system?.baseTypes ?? [])]; // a Set in PF1
   return Object.values(LAYER_BASE_TYPES).some((t) => base.includes(t));
 }
 
@@ -139,7 +139,7 @@ export function isLayer(item) {
 
 /** "coat" | "kilt" | null, by base type. */
 export function layerKind(item) {
-  const base = item?.system?.baseTypes ?? [];
+  const base = [...(item?.system?.baseTypes ?? [])]; // a Set in PF1
   if (base.includes(LAYER_BASE_TYPES.coat)) return "coat";
   if (base.includes(LAYER_BASE_TYPES.kilt)) return "kilt";
   return null;
